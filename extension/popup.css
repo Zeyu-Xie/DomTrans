@@ -4,8 +4,8 @@
   --fg: #1f2328;
   --muted: #59636e;
   --line: #d8dee4;
-  --accent: #4f46e5;
-  --ok: #1a7f37;
+  --accent: #a97c59;
+  --ok: #5f8a47;
   --idle: #9a6700;
   --off: #8c959f;
   font: 13px/1.45 system-ui, -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
@@ -17,8 +17,8 @@
     --fg: #e6edf3;
     --muted: #9198a1;
     --line: #3d444d;
-    --accent: #8b87f7;
-    --ok: #3fb950;
+    --accent: #d2ae88;
+    --ok: #8db872;
     --idle: #d29922;
     --off: #6e7681;
   }
