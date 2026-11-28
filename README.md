@@ -1,176 +1,221 @@
-# DomTrans – Translate Dynamic Content (Chrome extension)
+# DomTrans – Translate Dynamic Content
 
-When Chrome's built-in translation is on, menus, pop-ups, notifications and lazily loaded lists that appear **after** the page has loaded often stay untranslated. DomTrans does exactly one thing: while Chrome translation is on, it automatically translates that newly appearing text. No side-by-side text, no floating panels, no other features.
+A Chrome extension that fills a gap in Chrome's built-in page translation.
+
+When you translate a page with Chrome, text that appears **later** — drop-down menus, dialogs, notifications, lazily loaded lists, text that changes — often stays in the original language. DomTrans translates that new text automatically, but only while Chrome's translation is on. It has no side-by-side view, no floating panel and no other features.
+
+- [How it works](#how-it-works)
+- [Repository layout](#repository-layout)
+- [Requirements](#requirements)
+- [Install for development](#install-for-development)
+- [Testing](#testing)
+- [Packaging](#packaging)
+- [Publishing to the Chrome Web Store](#publishing-to-the-chrome-web-store)
+- [Known limitations](#known-limitations)
 
 ## How it works
 
-1. **Piggybacks on Chrome translation**: when Chrome translates a page, it adds the class `translated-ltr` / `translated-rtl` to `<html>` and changes `lang` to the target language. DomTrans only watches these two attributes; when no translation is detected, it doesn't observe the page or send any requests, so the overhead is close to zero.
-2. **Only fills in new content**: once translation is on, a `MutationObserver` watches for newly inserted nodes and changed text. Text that appears within 60 ms is batched into a single request and handed to the background script, which calls Google Translate (`translate.googleapis.com`); the translation replaces the text in place.
-3. **Doesn't compete with Chrome**: Chrome's own translations (wrapped in `<font style="vertical-align: inherit">`) are skipped; if Chrome translates a piece of text first, DomTrans discards its own result.
-4. **Cache**: when the same menu is opened again (React/Vue rebuild the nodes every time), the text is replaced straight from the cache before the browser paints, so there's no flicker and no new request.
-5. **Reversible**: when you click Chrome's "Show original", all text DomTrans changed is restored.
-6. **What it leaves alone**: `translate="no"`, `.notranslate`, input fields, text areas, editable regions, `code`/`pre`, `script`/`style`. The same piece of text is translated at most 3 times within 10 seconds (so constantly changing text such as live quotes can't flood requests). If Google responds with rate limiting (429), DomTrans pauses automatically for 30 seconds.
+1. **It waits for Chrome.** When Chrome translates a page, it adds the class `translated-ltr` or `translated-rtl` to `<html>`. Until that class appears, DomTrans doesn't observe the page or send any requests.
+2. **It only handles new text.** While the page is translated, a `MutationObserver` watches for added nodes and changed text. Text that appears within 60 ms is collected into one batch. The background service worker sends the batch to Google Translate (`translate.googleapis.com`), with at most 4 requests in flight, and the translation replaces the text in place.
+3. **It doesn't compete with Chrome.** Text that Chrome translated itself (wrapped in `<font style="vertical-align: inherit">`) is skipped. If Chrome changes a piece of text before DomTrans's result arrives, that result is discarded.
+4. **It caches.** Menus that are rebuilt every time they open (common in React and Vue) are translated from the cache before the browser paints, so there's no flicker and no new request.
+5. **It can be undone.** Clicking Chrome's "Show original" restores everything DomTrans changed.
+6. **It follows language changes.** If the target language changes while the page is translated, DomTrans restores its own changes and translates them again into the new language.
+7. **It leaves some content alone:**
+   - anything with `translate="no"` (including descendants), `.notranslate` or `.skiptranslate`;
+   - editable content: `textarea`, `contenteditable` regions and form field values;
+   - code and non-text elements: `code`, `pre`, `kbd`, `samp`, `var`, `script`, `style`, `svg`, `math` and `canvas`;
+   - text with no letters, text longer than 2,000 characters, and Chinese, Japanese or Korean text that is already in the target language's script.
+8. **It protects the endpoint.** The same text node is translated at most 3 times in 10 seconds, so live tickers can't flood requests. If Google answers with HTTP 429 or 503, DomTrans pauses for 30 seconds.
 
-Target language: follows Chrome by default (reads the `<html lang>` that Chrome rewrites; if the page has no `lang` of its own, the browser UI language is used). You can also pin a specific language in the toolbar pop-up.
+**Target language**, in order of priority:
 
-## File structure
+1. the language chosen in the toolbar pop-up, if it isn't "Auto";
+2. otherwise the `lang` that Chrome writes on `<html>` when it translates the page, if it differs from the page's own `lang`;
+3. otherwise the browser's UI language.
+
+The extension's own interface is available in English (default) and Simplified Chinese (`extension/_locales/`).
+
+## Repository layout
 
 ```
 DomTrans/
-├── extension/              ← the extension itself: this is the folder you load and package
+├── extension/              The extension itself: load and package this folder
 │   ├── manifest.json       Manifest V3
-│   ├── content.js          watches new DOM, batch translation, restore
-│   ├── background.js       calls Google Translate (batching, cache, concurrency limit, rate-limit cooldown)
-│   ├── popup.html/css/js   toolbar pop-up: status, on/off switch, target language
-│   ├── _locales/           UI strings in English and Chinese
+│   ├── content.js          Watches the page, batches text, applies and restores translations
+│   ├── background.js       Calls Google Translate (batching, cache, concurrency limit, rate-limit pause)
+│   ├── popup.html/css/js   Toolbar pop-up: status, on/off switch, target language
+│   ├── _locales/           UI strings (en, zh_CN)
 │   └── icons/
 ├── test/
-│   ├── test-page.html      manual test page (Swedish, covers the various dynamic scenarios)
-│   └── e2e.test.mjs        automated tests (17 cases)
-├── store/                  store icon, screenshot, promo image and listing copy (listing.md)
-├── dist/domtrans-1.0.0.zip packaged file, ready to upload
-├── scripts/package.sh      re-packages the extension
-├── PRIVACY.md              privacy policy (required for the store)
-└── package.json
+│   ├── test-page.html      Manual test page in Swedish, covering the dynamic cases
+│   └── e2e.test.mjs        Automated end-to-end tests (17 cases)
+├── store/                  Chrome Web Store assets and copy (listing.md)
+├── scripts/package.sh      Builds the zip for the store
+├── PRIVACY.md              Privacy policy (needed for the store)
+├── package.json            npm scripts and the Playwright dev dependency
+├── package-lock.json
+├── LICENSE                 GPL-3.0
+└── dist/                   Created by the packaging script; ignored by git
 ```
 
----
+## Requirements
 
-## 1. Install in your own Chrome
+- **To use the extension:** Chrome 105 or later.
+- **To serve the test page and build the zip:** `python3` and `zip`. Both are normally already installed on macOS and Linux.
+- **To run the automated tests:** Node.js 18 or later.
 
-1. Open `chrome://extensions/` in the address bar.
-2. Turn on **Developer mode** in the top-right corner.
-3. Click **Load unpacked** and select the **`DomTrans/extension`** folder (note: the inner `extension` folder, not the outer `DomTrans`).
-4. Click the puzzle-piece icon in the toolbar and pin DomTrans so you can see its status.
-5. **Reload any pages that were already open** before the extension takes effect on them (Chrome doesn't inject scripts into pages opened before installation).
+## Install for development
 
-After changing the code: click the reload button on the DomTrans card in `chrome://extensions/`, then reload the web page.
+1. Clone the repository:
+   ```bash
+   git clone https://github.com/Zeyu-Xie/DomTrans.git
+   cd DomTrans
+   ```
+2. Open `chrome://extensions/` and turn on **Developer mode** (top-right corner).
+3. Click **Load unpacked** and select the **`extension`** folder inside the repository, not the repository root.
+4. Pin DomTrans to the toolbar (puzzle-piece icon) so you can see its status.
+5. Reload any tabs that were already open. Chrome doesn't inject the extension into pages opened before it was installed.
 
-## 2. How to test
+After you change the code, click the reload button on the DomTrans card in `chrome://extensions/`, then reload the page you are testing.
 
-### 1. Manual testing with the test page (recommended first)
+## Testing
 
-Run in a terminal:
+### Manual test page
+
+Start a local server from the repository root:
 
 ```bash
-cd ~/Desktop/DomTrans
-python3 -m http.server 8000 --directory test
+npm run serve
+# same as: python3 -m http.server 8000 --directory test
 ```
 
-Open <http://localhost:8000/test-page.html> in the browser and follow the steps in the blue box at the top of the page. Expected results:
+Open <http://localhost:8000/test-page.html> and follow the steps in the blue box at the top of the page. Expected results:
 
-| Action                                                      | Expected                                                                              |
-| ----------------------------------------------------------- | ------------------------------------------------------------------------------------- |
-| Without translating, click "Öppna menyn"                    | The menu is in Swedish; DomTrans does nothing                                         |
-| Right-click → "Translate to English", then click "Öppna menyn" | The menu turns English within about 1 second                                       |
-| Close the menu and open it again                            | It's English instantly (cache)                                                        |
-| "Visa ett meddelande" (notification appears after 0.8 s)    | The notification turns English after it appears                                       |
-| "Ladda fler nyheter" (load more)                            | The new list items turn English                                                       |
-| "Uppdatera status" (text is replaced)                       | The new status text turns English                                                     |
-| "Visa formulär"                                             | The heading turns English; the code, text area, editable region and notranslate line stay unchanged |
-| "Visa skyddad ruta" (`translate="no"`)                      | Stays in Swedish                                                                      |
-| Click "Show original" in Chrome's translate bubble          | The content DomTrans translated is restored to Swedish too                            |
-| Click the DomTrans icon in the toolbar                      | Shows "Chrome translation is on…" and "N new text blocks translated on this page"     |
+| Action | Expected result |
+| --- | --- |
+| Before translating, click "Öppna menyn" | The menu stays in Swedish; DomTrans does nothing |
+| Right-click → "Translate to English", then open the menu | The menu turns English within about 1 second |
+| Click "Öppna menyn" twice (close, then open again) | The menu is English instantly (from the cache) |
+| "Visa ett meddelande" (a notification appears after 0.8 s) | The notification turns English after it appears |
+| "Ladda fler nyheter" (load more) | The new list items turn English |
+| "Uppdatera status" (the status text is replaced) | The new status text turns English |
+| "Visa formulär" | The heading turns English; the code, text area, editable line and `notranslate` line stay in Swedish |
+| "Visa skyddad ruta" (`translate="no"`) | Stays in Swedish |
+| The input, text area and editable box at the bottom of the page | Never changed |
+| "Show original" in Chrome's translate bubble | Everything DomTrans translated goes back to Swedish |
+| Click the DomTrans toolbar icon | Shows "Chrome translation is on…" and the number of translated text blocks |
 
-> If Chrome doesn't offer to translate on its own, right-click the page → "Translate to English" always works.
+If Chrome doesn't offer to translate on its own, right-click the page and choose "Translate to English".
 
-### 2. Testing on real websites
+### Real websites
 
-Open the website where you originally ran into the problem (for example a Swedish bank or brokerage dashboard), translate the page with Chrome, then open the menus that used to stay untranslated. Click the toolbar icon to see how many text blocks were translated on the page.
+Open a site where menus used to stay untranslated (for example a Swedish bank or brokerage dashboard), translate the page with Chrome, and open those menus. The toolbar pop-up shows how many text blocks DomTrans translated on the page.
 
-### 3. Troubleshooting
-
-- **Check network requests**: `chrome://extensions/` → DomTrans → "Inspect views: Service Worker" → Network shows the requests sent to `translate.googleapis.com` and their responses.
-- **Check the page side**: press F12 on the web page → Console, and pick "DomTrans" in the context drop-down at the top left to see content script errors.
-- **Pop-up says "DomTrans isn't running on this page"**: reload the page; `chrome://` pages, the Chrome Web Store and similar pages never allow extensions to run.
-- **Some menus still aren't translated**: if a menu lives in Shadow DOM (Web Components) or a `<canvas>`, or has `translate="no"`, DomTrans won't handle it (Chrome doesn't translate these either).
-
-### 4. Automated tests (optional)
-
-Requires Node.js 18+:
+### Automated tests
 
 ```bash
-cd ~/Desktop/DomTrans
-npm install
-npx playwright install chromium
-npm test            # runs headless
-npm run test:headed # opens a browser window so you can watch
+npm ci                          # installs Playwright from package-lock.json
+npx playwright install chromium # downloads Playwright's Chromium (first time only)
+npm test                        # headless
+npm run test:headed             # with a visible browser window
 ```
 
-The tests load the extension into Playwright's bundled Chromium (official Chrome builds no longer allow loading extensions from the command line), open the test page and check each behaviour in the table above, plus: opening the menu sends only 1 request, cache hits send no requests, lines merged by Google are automatically retried one by one, switching the target language, the pop-up's switch and language selection, and the status API.
+The tests load the extension into Playwright's Chromium, because official Chrome builds no longer load unpacked extensions from the command line. To use another Chromium-based browser, set its path in `CHROME_PATH`. The tests open the test page and check:
 
-A headless browser can't do two things, so the tests simulate them: Chrome's translation (adding `translated-ltr` to `<html>` and changing `lang`, exactly as Chrome does) and Google Translate (a local mock that turns text into `[zh-CN]original text`). So **the real-world behaviour still has to be confirmed manually with steps 1 and 2**.
+- the cases in the table above;
+- that opening the menu sends exactly one request and that cache hits send none;
+- text changed in place, text already translated by Chrome, and the one-by-one fallback when Google merges lines;
+- switching the target language, falling back to the browser's UI language when Chrome doesn't change `lang`, the pop-up's switch and language setting, and the status message the pop-up reads;
+- that the page throws no errors.
 
-Expected output ends with: `17/17 passed`.
+A headless browser can't run Chrome's translation or reach Google, so two things are simulated:
 
----
+- **Chrome's translation:** the test adds `translated-ltr` to `<html>` and changes `lang`, as Chrome does.
+- **Google Translate:** a local mock server returns `[<target>]<original text>`, for example `[zh-CN]Inställningar`.
 
-## 3. Publishing to the Chrome Web Store
+The last line of the output should start with `17/17 passed`. Because of the simulation, also check real behaviour with the manual steps above.
 
-### Step 0: Preparation (one-time)
+### Troubleshooting
 
-1. **Register a developer account**: open <https://chrome.google.com/webstore/devconsole>, sign in with a Google account, accept the developer agreement and pay the one-time registration fee (US$5). Use an email address you check regularly; it can't be changed after registration.
-2. The account needs **2-Step Verification** turned on, otherwise you can't publish.
-3. On the **Account** page of the dashboard, fill in the publisher name and contact email and complete email verification. If you're asked to declare yourself a "trader / non-trader" (an EU requirement), a free extension published by an individual is usually **Non-trader**.
+- **Network requests:** `chrome://extensions/` → DomTrans → "Inspect views: service worker" → **Network** shows the requests to `translate.googleapis.com` and their responses.
+- **Content script errors:** on the web page, open DevTools → **Console** and choose "DomTrans" in the context drop-down at the top left.
+- **The pop-up says DomTrans isn't running on this page:** reload the page. Extensions can't run on `chrome://` pages, the Chrome Web Store, or `file://` pages.
+- **A menu still isn't translated:** DomTrans can't reach text inside Shadow DOM or a `<canvas>`, and it respects `translate="no"`. Chrome doesn't translate those either.
 
-### Step 1: Host the privacy policy
-
-The store requires a publicly accessible privacy policy URL. Replace `<your email>` in `PRIVACY.md` with a real email address, then put it online in any of these ways:
-
-- **GitHub**: create a public repository, upload `PRIVACY.md` and use the file page's URL; or turn on GitHub Pages.
-- **GitHub Gist**: create a public gist at <https://gist.github.com> and paste the content.
-- **Google Docs**: paste the content, then "Share → Publish to the web" and use the published URL.
-
-### Step 2: Package
-
-`dist/domtrans-1.0.0.zip` is already packaged and can be uploaded directly. When you change the code later, first bump `version` in `extension/manifest.json` (for example to `1.0.1`), then run:
+## Packaging
 
 ```bash
-cd ~/Desktop/DomTrans
-sh scripts/package.sh
+npm run package
+# same as: sh scripts/package.sh
 ```
 
-`manifest.json` must be at the root of the zip (the script takes care of this). Don't include `test/` or `node_modules/` in it.
+The script zips the contents of `extension/` into `dist/domtrans-<version>.zip`, with `manifest.json` at the root of the zip as the store requires. The version comes from `extension/manifest.json`. The `version` in `package.json` isn't used by the store.
 
-### Step 3: Upload and fill in the details
+`dist/` is ignored by git, so build the zip before each upload.
 
-1. In the dashboard, click **Add new item** and upload the zip.
-2. Fill in each tab in turn. All the copy is in **`store/listing.md`**, ready to copy and paste:
-   - **Store listing**: detailed description (one in English, one in Chinese), category, language, icon `store/store-icon-128.png`, screenshot `store/screenshot-1280x800.png`, small promo tile `store/promo-small-440x280.png`.
-   - **Privacy practices**: single purpose, a justification for each permission, "No" for remote code, tick "Website content" under data usage, the three certifications, and the privacy policy URL.
-   - **Distribution**: free; for visibility, start with **Unlisted** (only people with the link can install it) to test it yourself, or go straight to **Public**.
-   - **Test instructions**: paste the steps for the reviewer.
-3. Click **Submit for review**.
+## Publishing to the Chrome Web Store
 
-### Step 4: Wait for review
+### One-time setup
 
-- Most extensions are reviewed within a few days, sometimes a few weeks. DomTrans needs to run a content script on every website (because Chrome translation can be used on any site), and this kind of "broad host permission" usually gets a more thorough review, so **a few extra days for the first submission is normal**.
-- When submitting, you can untick "Publish automatically after review" and publish manually once it's approved.
-- If it's rejected, the email states the reason; fix it and resubmit. Common reasons: unclear permission justifications, a privacy policy that doesn't match the data usage declaration, screenshots that don't match the functionality.
+1. **Register a developer account** at the [developer dashboard](https://chrome.google.com/webstore/devconsole): accept the developer agreement and pay the one-time US$5 registration fee. The account's email address can't be changed later.
+2. **Turn on 2-Step Verification** for that Google account. It is required to publish or update an extension.
+3. **Fill in the Account page:**
+   - The **publisher name** appears under the extension's title.
+   - The **contact email** must be verified and appears in the listing's contact information.
+   - Declare whether you are a **trader or non-trader** (an EU requirement). Traders must give a legal name, address and phone number, which are shown publicly on the listing. Someone publishing a free extension as an individual is usually a non-trader, but you are responsible for choosing correctly.
+4. **Publish the privacy policy.** Replace `<your email>` in `PRIVACY.md` with a real address. Then put the policy at a public URL: for example, its file page in this GitHub repository after you push, GitHub Pages, or a public gist.
 
-### Step 5: Future updates
+### Submitting
 
-Change the code → bump the version in `manifest.json` → `sh scripts/package.sh` → upload the new zip on the extension's **Package** page in the dashboard → submit for review. Existing users are updated automatically.
+1. Build the zip with `npm run package`.
+2. In the dashboard, click **Add new item** and upload `dist/domtrans-<version>.zip`.
+3. Fill in each tab, copying the text from [`store/listing.md`](store/listing.md):
+   - **Store listing:** English and Chinese descriptions, category, icon (`store/store-icon-128.png`), screenshot (`store/screenshot-1280x800.png`) and small promo tile (`store/promo-small-440x280.png`).
+   - **Privacy practices:** single purpose, a justification for each permission, "No" for remote code, "Website content" as the only data type, the three certifications, and the privacy policy URL.
+   - **Distribution:** free, all regions. For visibility, choose **Public**, **Unlisted** (installable only via the link) or **Private** (trusted testers only). All three go through the same review.
+   - **Test instructions:** the steps for the reviewer.
+4. Click **Submit for review**. In the confirmation dialog you can choose not to publish automatically, and publish manually once the review passes.
 
-### About the name and branding
+### Review
 
-Don't start the name with "Google" or "Chrome", and don't use Google's icons, otherwise it may be judged as impersonating an official product. The current name "DomTrans – Translate Dynamic Content" meets the requirements.
+Reviews usually take a few days, but can take longer. DomTrans runs a content script on every site, because Chrome's translation can be used on any site. Extensions with this kind of broad host access usually get a more thorough review, so the first submission may take longer.
 
----
+If the item is rejected, the email gives the reason. Fix it and resubmit. Common reasons are unclear permission justifications, a privacy policy that doesn't match the data usage declaration, and screenshots that don't match the extension.
 
-## Only want it on some websites?
+### Updating
 
-Change `content_scripts.matches` in `extension/manifest.json` to specific sites, for example:
+1. Increase `version` in `extension/manifest.json`, for example to `1.0.1`.
+2. Run `npm run package`.
+3. Upload the new zip on the item's **Package** tab and submit it for review.
+
+Installed copies update automatically after the new version is published.
+
+### Name and branding
+
+Don't start the extension's name with "Google" or "Chrome", and don't use Google's logos: the listing could be rejected as impersonating an official product. The current name, "DomTrans – Translate Dynamic Content", is fine.
+
+## Running on specific sites only
+
+To run DomTrans on chosen sites only, change `content_scripts.matches` in `extension/manifest.json`, for example:
 
 ```json
 "matches": ["https://*.avanza.se/*"]
 ```
 
-That's lighter for personal use; for the version published for other people, keeping all websites is recommended.
+This is lighter for personal use. Keep all sites in the version you publish.
 
 ## Known limitations
 
-- It uses Google Translate's free public endpoint (`translate_a/single?client=gtx`, used by many translation extensions), not the paid official API: heavy use may be temporarily rate-limited (the extension pauses automatically for 30 seconds), and Google may change it in the future.
-- Only text nodes are translated, not attributes such as `placeholder` or `title`.
-- Text inside Shadow DOM and `<canvas>` can't be handled.
-- Right after installing or updating, already-open pages need to be reloaded.
+- DomTrans uses Google Translate's free public endpoint (`translate_a/single?client=gtx`), not the paid Cloud Translation API. Heavy use can be rate-limited, which pauses DomTrans for 30 seconds, and Google may change the endpoint at any time.
+- Only text nodes are translated. Attributes such as `placeholder`, `title` and `alt` are not.
+- Text inside Shadow DOM or a `<canvas>` can't be handled.
+- After installing or updating the extension, reload tabs that were already open.
+
+## Privacy
+
+DomTrans sends text to Google Translate only after Chrome has translated the page, and only text that appears or changes afterwards. It collects nothing and has no server of its own. See [PRIVACY.md](PRIVACY.md).
+
+## License
+
+[GPL-3.0](LICENSE)

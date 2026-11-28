@@ -28,4 +28,4 @@ Text sent to Google Translate is processed by Google under its privacy policy: h
 
 ## Contact
 
-Questions: <your email>
+Questions: xie.zeyu20@gmail.com
