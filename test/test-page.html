@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="sv">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Testsida för dynamiskt innehåll</title>
+    <style>
+      body { font: 15px/1.5 system-ui, sans-serif; margin: 0; color: #1f2328; background: #f6f8fa; }
+      main { max-width: 860px; margin: 0 auto; padding: 24px; }
+      .card { background: #fff; border: 1px solid #d8dee4; border-radius: 10px; padding: 16px 20px; margin: 14px 0; }
+      .guide { background: #eef2ff; border-color: #c7d2fe; }
+      .guide h2 { margin-top: 0; }
+      .guide li { margin: 4px 0; }
+      button { font: inherit; padding: 6px 12px; border-radius: 6px; border: 1px solid #8c959f; background: #fff; cursor: pointer; margin: 4px 6px 4px 0; }
+      button:hover { background: #f3f4f6; }
+      #menu { position: absolute; list-style: none; margin: 4px 0 0; padding: 6px 0; background: #fff; border: 1px solid #d8dee4; border-radius: 8px; box-shadow: 0 8px 24px rgba(0,0,0,.12); min-width: 220px; z-index: 10; }
+      #menu li { padding: 6px 14px; }
+      #menu li:hover { background: #eef2ff; }
+      #toast { position: fixed; right: 20px; bottom: 20px; background: #1f2328; color: #fff; padding: 12px 16px; border-radius: 8px; max-width: 360px; }
+      .muted { color: #59636e; }
+      code { background: #f3f4f6; padding: 1px 4px; border-radius: 4px; }
+      .dialog { border: 1px dashed #9a6700; background: #fff8c5; padding: 10px 14px; border-radius: 8px; margin-top: 8px; }
+      [contenteditable] { border: 1px solid #d8dee4; padding: 6px; border-radius: 6px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <!-- Test instructions: marked translate="no", so neither Chrome nor DomTrans translates this block -->
+      <section class="card guide" translate="no">
+        <h2>DomTrans manual test page</h2>
+        <ol>
+          <li><strong>Don't</strong> translate yet. Click "Öppna menyn": the menu is in Swedish and DomTrans does nothing (it only works once Chrome translation is on).</li>
+          <li>Right-click an empty part of the page → "Translate to English", or click the translate icon in the address bar. Wait for the static text on the page to turn English.</li>
+          <li>Click the buttons below one by one. The new content from each button should turn English within about 1 second (opening the menu again should be instant, thanks to the cache).</li>
+          <li>The yellow box under "Visa skyddad ruta" has <code>translate="no"</code> and should <strong>stay in Swedish</strong>; text in the input field, text area and editable region shouldn't change either.</li>
+          <li>Click "Show original" in Chrome's translate bar: the content DomTrans translated should be restored to Swedish too.</li>
+          <li>Click the DomTrans icon in the browser toolbar to see "Chrome translation is on" and "N new text blocks translated".</li>
+        </ol>
+      </section>
+
+      <section class="card">
+        <h1>Välkommen till ditt konto</h1>
+        <p>
+          Här kan du se dina innehav, lägga order och ändra dina inställningar. Den här sidan används för att
+          testa hur översättning fungerar när nytt innehåll dyker upp efter att sidan har laddats.
+        </p>
+        <p class="muted">
+          Många moderna webbplatser skapar menyer, dialogrutor och listor först när du klickar på något. Då
+          missar webbläsarens inbyggda översättning ofta den nya texten.
+        </p>
+      </section>
+
+      <section class="card">
+        <h2>Dynamiskt innehåll</h2>
+        <div style="position: relative">
+          <button id="btn-menu" type="button">Öppna menyn</button>
+          <button id="btn-toast" type="button">Visa ett meddelande</button>
+          <button id="btn-more" type="button">Ladda fler nyheter</button>
+          <button id="btn-status" type="button">Uppdatera status</button>
+          <button id="btn-form" type="button">Visa formulär</button>
+          <button id="btn-protected" type="button">Visa skyddad ruta</button>
+          <div id="menu-anchor"></div>
+        </div>
+        <p>Orderstatus: <span id="status-label">Väntar på bekräftelse</span></p>
+        <ul id="feed"></ul>
+        <div id="form-slot"></div>
+        <div id="protected-slot"></div>
+      </section>
+
+      <section class="card">
+        <h2>Fält som inte ska ändras</h2>
+        <p><input id="name" value="Mitt namn" /></p>
+        <p><textarea id="message" rows="2" cols="40">Skriv ett meddelande här</textarea></p>
+        <div id="editable" contenteditable="true">Redigerbar text som du kan skriva i</div>
+      </section>
+    </main>
+
+    <script>
+      // Each open builds the menu from scratch, like a React portal does.
+      const MENU_ITEMS = ['Inställningar', 'Mitt konto', 'Kontoöversikt', 'Byt lösenord', 'Logga ut'];
+      document.getElementById('btn-menu').addEventListener('click', () => {
+        const old = document.getElementById('menu');
+        if (old) { old.remove(); return; }
+        const ul = document.createElement('ul');
+        ul.id = 'menu';
+        for (const label of MENU_ITEMS) {
+          const li = document.createElement('li');
+          li.textContent = label;
+          ul.append(li);
+        }
+        document.getElementById('menu-anchor').append(ul);
+      });
+
+      // Appears after a delay and disappears again.
+      document.getElementById('btn-toast').addEventListener('click', () => {
+        setTimeout(() => {
+          document.getElementById('toast')?.remove();
+          const div = document.createElement('div');
+          div.id = 'toast';
+          div.textContent = 'Din order har lagts. Den genomförs när marknaden öppnar.';
+          document.body.append(div);
+          setTimeout(() => div.remove(), 8000);
+        }, 800);
+      });
+
+      // Infinite-scroll style list.
+      const NEWS = [
+        'Riksbanken lämnar räntan oförändrad',
+        'Bostadspriserna steg något under hösten',
+        'Nya regler för sparande börjar gälla i januari',
+        'Kronan stärktes mot euron i veckan',
+        'Fler hushåll väljer fast ränta',
+      ];
+      let page = 0;
+      document.getElementById('btn-more').addEventListener('click', () => {
+        const feed = document.getElementById('feed');
+        for (const n of NEWS) {
+          const li = document.createElement('li');
+          li.textContent = `${n} (del ${page + 1})`;
+          feed.append(li);
+        }
+        page++;
+      });
+
+      // Text that changes after load.
+      const STATES = ['Ordern är genomförd', 'Ordern avbröts', 'Väntar på bekräftelse'];
+      let s = 0;
+      document.getElementById('btn-status').addEventListener('click', () => {
+        document.getElementById('status-label').textContent = STATES[s++ % STATES.length];
+      });
+
+      // A block mixing text that should be translated with things that should not.
+      document.getElementById('btn-form').addEventListener('click', () => {
+        document.getElementById('form-slot').innerHTML = `
+          <div class="dialog">
+            <p class="form-title">Formuläret har laddats</p>
+            <p><code class="form-code">const svar = "Hej världen";</code></p>
+            <p><textarea class="form-textarea" rows="1">Hej då</textarea></p>
+            <div class="form-editable" contenteditable="true">Redigerbar rad</div>
+            <p class="notranslate form-notranslate">Klassen notranslate skyddar den här raden</p>
+          </div>`;
+      });
+
+      // translate="no" must be respected.
+      document.getElementById('btn-protected').addEventListener('click', () => {
+        document.getElementById('protected-slot').innerHTML = `
+          <div class="dialog" translate="no">
+            <p class="protected-text">Den här rutan har translate="no" och ska inte översättas.</p>
+          </div>`;
+      });
+    </script>
+  </body>
+</html>
