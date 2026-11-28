@@ -1,0 +1,43 @@
+{
+  "extName": {
+    "message": "DomTrans – Translate Dynamic Content",
+    "description": "Extension name shown in Chrome and the Web Store."
+  },
+  "extDescription": {
+    "message": "When Chrome's built-in page translation is on, also translates menus, pop-ups and other content that appears later.",
+    "description": "Short description, max 132 characters."
+  },
+  "popupEnable": {
+    "message": "Translate new content"
+  },
+  "popupTarget": {
+    "message": "Translate into"
+  },
+  "popupTargetAuto": {
+    "message": "Auto (same as Chrome)"
+  },
+  "popupStatusActive": {
+    "message": "Chrome translation is on. New content is translated into $LANG$.",
+    "placeholders": {
+      "lang": { "content": "$1", "example": "Chinese (Simplified)" }
+    }
+  },
+  "popupStatusIdle": {
+    "message": "Chrome translation is off on this page. Translate the page with Chrome first; DomTrans then takes care of content that appears later."
+  },
+  "popupStatusDisabled": {
+    "message": "DomTrans is switched off."
+  },
+  "popupStatusUnavailable": {
+    "message": "DomTrans isn't running on this page. It can't run on chrome:// pages; if you just installed or updated it, reload the page."
+  },
+  "popupCount": {
+    "message": "$COUNT$ new text blocks translated on this page",
+    "placeholders": {
+      "count": { "content": "$1", "example": "12" }
+    }
+  },
+  "popupNote": {
+    "message": "Only text that appears after Chrome has translated the page is handled. That text is sent to Google Translate."
+  }
+}

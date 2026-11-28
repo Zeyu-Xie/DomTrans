@@ -1,0 +1,40 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="google" content="notranslate" />
+    <title>DomTrans</title>
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <header>
+      <img src="icons/icon32.png" alt="" width="20" height="20" />
+      <h1>DomTrans</h1>
+    </header>
+
+    <section id="status" class="status" data-state="unknown">
+      <span class="dot" aria-hidden="true"></span>
+      <div>
+        <p id="statusText"></p>
+        <p id="countText" class="count" hidden></p>
+      </div>
+    </section>
+
+    <label class="row">
+      <span data-i18n="popupEnable"></span>
+      <span class="switch">
+        <input type="checkbox" id="enabled" />
+        <span class="slider" aria-hidden="true"></span>
+      </span>
+    </label>
+
+    <label class="row">
+      <span data-i18n="popupTarget"></span>
+      <select id="targetLang"></select>
+    </label>
+
+    <p class="note" data-i18n="popupNote"></p>
+
+    <script src="popup.js"></script>
+  </body>
+</html>

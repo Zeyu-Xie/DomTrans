@@ -1,0 +1,15 @@
+# Build output
+dist/
+
+# Chrome "Pack extension" output
+*.pem
+*.crx
+
+# Node
+node_modules/
+
+# MacOS
+.DS_Store
+
+# VSCode
+.vscode

@@ -1,0 +1,43 @@
+{
+  "extName": {
+    "message": "DomTrans – 动态内容补译",
+    "description": "Extension name shown in Chrome and the Web Store."
+  },
+  "extDescription": {
+    "message": "在 Chrome 自带网页翻译开启时，自动翻译之后才出现的菜单、弹窗等新内容。",
+    "description": "Short description, max 132 characters."
+  },
+  "popupEnable": {
+    "message": "补译新内容"
+  },
+  "popupTarget": {
+    "message": "翻译成"
+  },
+  "popupTargetAuto": {
+    "message": "自动（与 Chrome 一致）"
+  },
+  "popupStatusActive": {
+    "message": "Chrome 翻译已开启，新内容会翻译成$LANG$。",
+    "placeholders": {
+      "lang": { "content": "$1", "example": "中文（简体）" }
+    }
+  },
+  "popupStatusIdle": {
+    "message": "此页面没有开启 Chrome 翻译。先用 Chrome 翻译这个页面，之后新出现的内容由 DomTrans 接手。"
+  },
+  "popupStatusDisabled": {
+    "message": "DomTrans 已关闭。"
+  },
+  "popupStatusUnavailable": {
+    "message": "DomTrans 没有在此页面运行。chrome:// 等页面不支持；如果刚安装或更新，请刷新页面。"
+  },
+  "popupCount": {
+    "message": "本页已补译 $COUNT$ 段新内容",
+    "placeholders": {
+      "count": { "content": "$1", "example": "12" }
+    }
+  },
+  "popupNote": {
+    "message": "只处理 Chrome 翻译页面之后新出现的文字，这些文字会发送到 Google 翻译。"
+  }
+}
