@@ -26,9 +26,12 @@ DomTrans fixes exactly that, and nothing else:
 • Re-opening the same menu is instant: translations are cached, no repeat requests.
 • Chrome's "Show original" also restores everything DomTrans translated.
 • Respects translate="no" / notranslate, and never touches input fields, text areas, editable regions or code blocks.
-• Toolbar pop-up: an on/off switch, a "Translate into" choice (defaults to Chrome's language), and a count of what was translated on the page.
+• Two engines, switchable in the pop-up:
+  – Google (online): at most one request per second for the whole browser, only for text you can see, nothing from background tabs, and an automatic pause if Google limits requests. Translations are cached on your device, so the same text is never sent twice.
+  – On-device (Chrome 138+ on desktop): uses Chrome's built-in translation model. Nothing leaves your browser and there are no limits.
+• Toolbar pop-up: an on/off switch, the engine, a "Translate into" choice (defaults to Chrome's language), and a count of what was translated on the page.
 
-Privacy: only text that appears after Chrome has translated the page is sent to Google Translate (translate.googleapis.com). No URLs are collected; no analytics, ads or developer servers.
+Privacy: only text that appears after Chrome has translated the page is handled. In online mode it is sent to Google Translate (translate.googleapis.com); in on-device mode it never leaves the browser. No URLs are collected; no analytics, ads or developer servers.
 ```
 
 ### Detailed description (Chinese / zh_CN)
@@ -45,9 +48,12 @@ DomTrans 只解决这一件事：
 • 再次打开同一个菜单时直接使用缓存，瞬间完成，不重复请求。
 • 点 Chrome 的“显示原文”，补译过的内容会一起恢复。
 • 尊重网站的 translate="no" / notranslate 标记；不改动输入框、文本框、可编辑区域和代码块。
-• 工具栏弹窗：一个开关、一个“翻译成”选项（默认与 Chrome 一致），并显示本页已补译多少段。
+• 两种翻译引擎，可在弹窗中切换：
+  – Google（在线）：整个浏览器每秒最多一个请求，只翻译看得见的内容，后台标签页不发请求，被 Google 限流时自动暂停。译文缓存在本机，同样的文字不会重复发送。
+  – 本机（需要桌面版 Chrome 138+）：使用 Chrome 内置的翻译模型，文字不离开浏览器，也没有次数限制。
+• 工具栏弹窗：一个开关、翻译引擎选择、一个“翻译成”选项（默认与 Chrome 一致），并显示本页已补译多少段。
 
-隐私：只有 Chrome 翻译开启后新出现的文字才会发送到 Google 翻译（translate.googleapis.com）。不收集网址，没有统计、广告或开发者服务器。
+隐私：只处理 Chrome 翻译开启后新出现的文字。在线模式下这些文字会发送到 Google 翻译（translate.googleapis.com）；本机模式下文字不离开浏览器。不收集网址，没有统计、广告或开发者服务器。
 ```
 
 **Graphic assets** (all in the `store/` folder)
@@ -74,17 +80,17 @@ When Chrome's built-in page translation is on, DomTrans translates text that app
 
 `storage`
 ```
-Saves the user's two settings: whether DomTrans is switched on, and the target language.
+Saves the user's three settings (whether DomTrans is switched on, the target language and the translation mode) and, in online mode, whether Google is currently limiting requests so DomTrans can pause.
 ```
 
 Host permission `https://translate.googleapis.com/*`
 ```
-The background service worker sends newly appeared page text to Google Translate and receives the translation. This is the extension's only network request.
+In Google (online) mode, the background service worker sends newly appeared page text to Google Translate and receives the translation. This is the extension's only network request; in on-device mode it makes none.
 ```
 
 Content script on `http://*/*` and `https://*/*` (the dashboard may show this as "Host permission" or "Content scripts")
 ```
-Chrome's page translation can be used on any website, so the content script must be able to run on any site. It stays idle until Chrome marks the page as translated (class "translated-ltr"/"translated-rtl" on <html>); only then does it watch for newly added text and translate it in place.
+Chrome's page translation can be used on any website, so the content script must be able to run on any site. It stays idle until Chrome marks the page as translated (class "translated-ltr"/"translated-rtl" on <html>); only then does it watch for newly added text and translate it in place (through Google Translate or Chrome's on-device Translator API, as the user chooses).
 ```
 
 **Remote code**: choose **No, I am not using remote code**.
@@ -123,6 +129,7 @@ No account or credentials are needed.
 3. Open a drop-down menu or anything else that appears after the click. Its text is translated within about one second. Without DomTrans it usually stays in the original language.
 4. Click "Show original" in Chrome's translate bubble: the content DomTrans translated is restored too.
 The toolbar pop-up shows whether Chrome translation is on for the tab and how many text blocks were translated.
+5. Optional: in the pop-up, choose "On-device (Chrome)" (Chrome 138+ on desktop), translate the page again and click once anywhere on the page; new content is then translated by Chrome's built-in model without any network request. The first use of a language pair downloads a model, which the pop-up shows.
 ```
 
 If you put `test/test-page.html` at a public URL (for example on GitHub Pages), you can replace step 1 with that URL so the reviewer can reproduce it more easily.

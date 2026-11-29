@@ -1,11 +1,13 @@
 {
   "name": "domtrans",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
-  "description": "Chrome extension: keeps Chrome's built-in translation working on content that appears later.",
+  "description": "Chrome extension: keeps Chrome's built-in translation working on content that appears later, online (Google) or on-device.",
   "type": "module",
   "scripts": {
-    "test": "node test/e2e.test.mjs",
+    "test": "npm run test:unit && npm run test:e2e",
+    "test:unit": "node --test \"test/unit/*.test.mjs\"",
+    "test:e2e": "node test/e2e.test.mjs",
     "test:headed": "HEADED=1 node test/e2e.test.mjs",
     "serve": "python3 -m http.server 8000 --directory test",
     "package": "sh scripts/package.sh"

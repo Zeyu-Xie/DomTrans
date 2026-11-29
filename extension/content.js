@@ -1,72 +1,53 @@
 /*
- * DomTrans — content script
+ * DomTrans — page controller (content script, loaded after the engines).
  *
  * Does nothing until Chrome's own page translation is on (Chrome marks <html>
  * with class "translated-ltr" / "translated-rtl"). While it is on, text that
  * appears later — menus, pop-ups, lazily loaded lists, text that changes — is
- * translated in place. When the user picks "Show original", everything this
- * script changed is put back.
+ * filtered, batched and handed to the engine of the selected mode; the result
+ * replaces the text in place. When the user picks "Show original", everything
+ * this script changed is put back.
+ *
+ * How text is translated is entirely up to the engine (engines/online or
+ * engines/local); this file only knows the interface in content/contract.js.
+ * The engine also tells the controller how to feed it (its SchedulingPolicy).
  */
 (() => {
   'use strict';
 
-  if (globalThis.__domtransLoaded) return;
-  globalThis.__domtransLoaded = true;
+  const NS = globalThis.DomTrans;
+  if (!NS || NS.controllerLoaded) return;
+  NS.controllerLoaded = true;
 
   const root = document.documentElement;
   if (!(root instanceof HTMLElement)) return; // XML / SVG documents
 
+  const { DEFAULTS, MESSAGES, sanitizeSettings } = globalThis.DomTransShared;
+  const { DEFER, createEngine } = NS.contract;
+  const { normalizeLang, parentAllowed, splitText, isTranslatableText, isMostlyNumeric, isInTargetScript, forEachTextNode } =
+    NS.text;
+  const { Batcher, ViewportGate } = NS;
+
   // ---- tuning -------------------------------------------------------------
-  const BATCH_WINDOW_MS = 60; // collect nodes for this long, then send one request
-  const MAX_TEXT_CHARS = 2000; // skip giant text nodes
   const RETRANSLATE_LIMIT = 3; // per text node, within the window below
-  const RETRANSLATE_WINDOW_MS = 10000; // stops e.g. live tickers from flooding requests
+  const RETRANSLATE_WINDOW_MS = 10_000; // stops e.g. live tickers from flooding the engine
   const CACHE_LIMIT = 5000;
   const RECORD_LIMIT = 4000;
+  const OPEN_LIMIT = 2000;
 
-  // Chrome itself skips these, and so do we.
-  const SKIP_SELECTOR = [
-    'head', 'script', 'style', 'noscript', 'template', 'textarea',
-    'code', 'pre', 'kbd', 'samp', 'var', 'svg', 'math',
-    'iframe', 'object', 'embed', 'canvas',
-    '.notranslate', '.skiptranslate',
-  ].join(',');
-
-  const HAS_LETTER = /\p{L}/u;
-  // Text that is already written only in the target language's script is left alone.
-  const ALREADY_IN_TARGET = {
-    zh: /^(?:\p{Script=Han}|\P{L})+$/u,
-    ja: /^(?:\p{Script=Han}|\p{Script=Hiragana}|\p{Script=Katakana}|\P{L})+$/u,
-    ko: /^(?:\p{Script=Hangul}|\P{L})+$/u,
-  };
-
-  const DEFAULTS = { enabled: true, targetLang: 'auto' };
-
-  // ---- state --------------------------------------------------------------
+  // ---- page state -----------------------------------------------------------
   let settings = { ...DEFAULTS };
-  let active = false;
+  /** @type {Session | null} running while Chrome translation is on and DomTrans is enabled */
+  let session = null;
   let dead = false;
   let langBeforeTranslate = null; // normalized <html lang> before Chrome rewrote it; null = unknown
-  let currentTarget = null;
   let translatedCount = 0;
+  /** @type {Map<Text, { original: string, translated: string }>} every text this script changed */
+  const records = new Map();
 
-  const cache = new Map(); // `${tl}\u0001${core}` -> translation
-  const inflight = new Map(); // same key -> Promise<string|null>
-  const records = new Map(); // Text node -> { original, translated }
-  const recentAttempts = new WeakMap(); // Text node -> timestamps
-  const pending = new Set();
-  let batchTimer = 0;
-
-  // ---- language helpers ---------------------------------------------------
-  function normalizeLang(code) {
-    if (!code) return '';
-    const parts = String(code).trim().replace(/_/g, '-').toLowerCase().split('-');
-    const base = parts[0];
-    if (base === 'zh') return /hant|tw|hk|mo/.test(parts.slice(1).join('-')) ? 'zh-TW' : 'zh-CN';
-    if (base === 'nb' || base === 'nn') return 'no';
-    if (base === 'he') return 'iw';
-    if (base === 'fil') return 'tl';
-    return /^[a-z]{2,3}$/.test(base) ? base : '';
+  function isChromeTranslated() {
+    const c = root.classList;
+    return c.contains('translated-ltr') || c.contains('translated-rtl');
   }
 
   /**
@@ -84,88 +65,7 @@
     return normalizeLang(chrome.i18n.getUILanguage()) || 'en';
   }
 
-  function isChromeTranslated() {
-    const c = root.classList;
-    return c.contains('translated-ltr') || c.contains('translated-rtl');
-  }
-
-  // ---- deciding what to translate -----------------------------------------
-  function isChromeOutput(el) {
-    // Chrome wraps its own translations in <font style="vertical-align: inherit;">
-    return el.tagName === 'FONT' && el.style.verticalAlign === 'inherit';
-  }
-
-  function parentAllowed(parent) {
-    if (!parent) return false;
-    if (isChromeOutput(parent)) return false;
-    if (parent.closest(SKIP_SELECTOR)) return false;
-    if (parent.isContentEditable) return false;
-    if (parent.translate === false) return false; // translate="no", inherited
-    return true;
-  }
-
-  function splitText(value) {
-    const m = /^(\s*)([\s\S]*?)(\s*)$/.exec(value);
-    return { lead: m[1], core: m[2].replace(/\s+/g, ' '), trail: m[3] };
-  }
-
-  function tooManyAttempts(node) {
-    const now = Date.now();
-    const list = (recentAttempts.get(node) || []).filter((t) => now - t < RETRANSLATE_WINDOW_MS);
-    const blocked = list.length >= RETRANSLATE_LIMIT;
-    if (!blocked) list.push(now);
-    recentAttempts.set(node, list);
-    return blocked;
-  }
-
-  function considerTextNode(node, target) {
-    const value = node.nodeValue;
-    if (!value) return;
-
-    const rec = records.get(node);
-    if (rec && value === rec.translated) return; // our own translation
-
-    if (!parentAllowed(node.parentElement)) return;
-
-    const { core } = splitText(value);
-    if (!core || core.length > MAX_TEXT_CHARS || !HAS_LETTER.test(core)) return;
-
-    const sameScript = ALREADY_IN_TARGET[target.slice(0, 2)];
-    if (sameScript && sameScript.test(core)) return;
-
-    // Seen before (e.g. a menu that is rebuilt every time it opens):
-    // replace right away, before the browser paints, with no request.
-    const hit = cache.get(cacheKey(target, core));
-    if (hit !== undefined) {
-      applyTranslation(node, value, hit);
-      return;
-    }
-
-    if (tooManyAttempts(node)) return;
-    pending.add(node);
-    if (!batchTimer) batchTimer = setTimeout(flushBatch, BATCH_WINDOW_MS);
-  }
-
-  function collectFrom(node, target) {
-    if (node.nodeType === Node.TEXT_NODE) {
-      if (node.isConnected) considerTextNode(node, target);
-      return;
-    }
-    if (node.nodeType !== Node.ELEMENT_NODE || !node.isConnected) return;
-    if (isChromeOutput(node) || node.closest(SKIP_SELECTOR)) return;
-
-    const walker = document.createTreeWalker(node, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT, {
-      acceptNode(n) {
-        if (n.nodeType === Node.TEXT_NODE) return NodeFilter.FILTER_ACCEPT;
-        return isChromeOutput(n) || n.matches(SKIP_SELECTOR)
-          ? NodeFilter.FILTER_REJECT // skip the whole subtree
-          : NodeFilter.FILTER_SKIP;
-      },
-    });
-    for (let t = walker.nextNode(); t; t = walker.nextNode()) considerTextNode(t, target);
-  }
-
-  // ---- translating ----------------------------------------------------------
+  // ---- applying and undoing translations -----------------------------------
   function applyTranslation(node, original, translatedCore) {
     if (!translatedCore || !node.isConnected || node.nodeValue !== original) return;
     const { lead, core, trail } = splitText(original);
@@ -181,84 +81,220 @@
     }
   }
 
-  async function flushBatch() {
-    batchTimer = 0;
-    const nodes = [...pending];
-    pending.clear();
-    if (!active || dead) return;
+  /** Puts back every text this script changed. Returns the nodes that are still on the page. */
+  function restoreAll() {
+    const restored = [];
+    for (const [node, rec] of records) {
+      if (node.nodeValue !== rec.translated) continue; // the page changed it since
+      node.nodeValue = rec.original;
+      if (node.isConnected) restored.push(node);
+    }
+    records.clear();
+    return restored;
+  }
 
-    const target = resolveTarget();
-    const groups = new Map(); // core text -> [{ node, value }]
-    for (const node of nodes) {
-      if (!node.isConnected) continue;
-      const value = node.nodeValue;
-      const { core } = splitText(value);
-      if (!core) continue;
-      const hit = cache.get(cacheKey(target, core));
+  // ---- a translation session: one engine, one target language ---------------
+  /**
+   * Owns everything that depends on the engine: its scheduling (batcher,
+   * viewport gate), the per-page cache and the requests on their way.
+   * Replaced as a whole when the mode changes.
+   */
+  class Session {
+    #cache = new Map(); // `${target}\u0001${core}` → translation
+    #inflight = new Map(); // same key → Promise<string | null | DEFER>
+    #open = new Set(); // nodes handed to the engine and not translated (yet): queued, on their way, deferred or given up
+    #deferred = new Set(); // the open nodes the engine asked to retry once it is ready
+    #attempts = new WeakMap(); // node → recent attempt timestamps
+    #batcher;
+    #gate;
+    #disposed = false;
+
+    constructor(mode, target) {
+      this.mode = mode;
+      this.target = target;
+      this.engine = createEngine(mode, { onReady: () => this.#retryDeferred() });
+
+      const p = this.engine.policy;
+      this.policy = p;
+      this.#batcher = new Batcher(
+        { delayMs: p.batchDelayMs, maxWaitMs: p.batchMaxWaitMs, pauseWhenHidden: p.pauseWhenHidden },
+        (nodes) => this.#translateBatch(nodes)
+      );
+      this.#gate = p.onlyVisible ? new ViewportGate({}, (nodes) => nodes.forEach((n) => this.#batcher.add(n))) : null;
+    }
+
+    /** Looks at a text node that appeared or changed, and queues it if it needs translating. */
+    consider(node, { retry = false } = {}) {
+      const core = this.#coreToTranslate(node);
+      if (!core) return;
+
+      // Seen before (e.g. a menu that is rebuilt every time it opens):
+      // replace right away, before the browser paints, with no request.
+      const hit = this.#cache.get(this.#key(core));
       if (hit !== undefined) {
-        applyTranslation(node, value, hit);
-        continue;
+        this.#apply(node, node.nodeValue, hit);
+        return;
       }
-      if (!groups.has(core)) groups.set(core, []);
-      groups.get(core).push({ node, value });
+      if (!retry && this.#tooManyAttempts(node)) return;
+      this.#markOpen(node);
+      if (this.#gate) this.#gate.add(node);
+      else this.#batcher.add(node);
     }
-    if (!groups.size) return;
 
-    // Don't ask twice for text that is already on its way.
-    const toRequest = [...groups.keys()].filter((core) => !inflight.has(cacheKey(target, core)));
-    if (toRequest.length) {
-      const request = requestTranslations(toRequest, target);
-      toRequest.forEach((core, i) => {
-        const key = cacheKey(target, core);
-        const p = request.then((list) => (list ? list[i] : null));
-        inflight.set(key, p);
-        p.then(() => inflight.delete(key));
+    /**
+     * Stops all queued work and returns the nodes that were handed to the
+     * engine but not translated, so they can be tried again (another mode or
+     * target language). The cache stays: it is keyed by target language.
+     */
+    takeOpenNodes() {
+      const nodes = [...this.#open].filter((n) => n.isConnected);
+      this.#batcher.clear();
+      this.#gate?.clear();
+      this.#deferred.clear();
+      this.#open.clear();
+      return nodes;
+    }
+
+    /** New target language. Call takeOpenNodes() first. */
+    setTarget(target) {
+      this.target = target;
+    }
+
+    dispose() {
+      this.#disposed = true;
+      this.takeOpenNodes();
+      this.#batcher.dispose();
+      this.#gate?.dispose();
+      this.engine.dispose();
+    }
+
+    /** The text to translate, or '' if this node should be left alone. */
+    #coreToTranslate(node) {
+      const value = node.nodeValue;
+      if (!value || !node.isConnected) return '';
+      const rec = records.get(node);
+      if (rec && value === rec.translated) return ''; // our own translation
+      if (!parentAllowed(node.parentElement)) return '';
+      const { core } = splitText(value);
+      if (!isTranslatableText(core) || isInTargetScript(core, this.target)) return '';
+      if (this.policy.skipMostlyNumeric && isMostlyNumeric(core)) return '';
+      return core;
+    }
+
+    #key(core, target = this.target) {
+      return `${target}\u0001${core}`;
+    }
+
+    #tooManyAttempts(node) {
+      const now = Date.now();
+      const recent = (this.#attempts.get(node) || []).filter((t) => now - t < RETRANSLATE_WINDOW_MS);
+      const blocked = recent.length >= RETRANSLATE_LIMIT;
+      if (!blocked) recent.push(now);
+      this.#attempts.set(node, recent);
+      return blocked;
+    }
+
+    async #translateBatch(nodes) {
+      if (this.#disposed) return;
+      const target = this.target;
+
+      /** @type {Map<string, Array<{ node: Text, value: string }>>} core → nodes showing it */
+      const groups = new Map();
+      for (const node of nodes) {
+        const core = this.#coreToTranslate(node); // the page may have changed it meanwhile
+        if (!core) continue;
+        const value = node.nodeValue;
+        const hit = this.#cache.get(this.#key(core, target));
+        if (hit !== undefined) {
+          this.#apply(node, value, hit);
+          continue;
+        }
+        if (!groups.has(core)) groups.set(core, []);
+        groups.get(core).push({ node, value });
+      }
+      if (!groups.size) return;
+
+      // Don't ask twice for text that is already on its way.
+      const cores = [...groups.keys()];
+      const toRequest = cores.filter((core) => !this.#inflight.has(this.#key(core, target)));
+      if (toRequest.length) {
+        const request = this.#request(toRequest, target);
+        toRequest.forEach((core, i) => {
+          const key = this.#key(core, target);
+          const promise = request.then((list) => list[i]);
+          this.#inflight.set(key, promise);
+          promise.then(() => this.#inflight.delete(key));
+        });
+      }
+      const pending = cores.map((core) => this.#inflight.get(this.#key(core, target)));
+
+      await Promise.all(
+        cores.map(async (core, i) => {
+          const result = await pending[i];
+          if (this.#disposed || this.target !== target) return; // switched off or retargeted meanwhile
+          for (const { node, value } of groups.get(core)) {
+            if (typeof result === 'string') this.#apply(node, value, result);
+            else if (result === DEFER) this.#deferred.add(node);
+          }
+        })
+      );
+    }
+
+    /** Asks the engine; caches what comes back. Never rejects. */
+    async #request(texts, target) {
+      let out;
+      try {
+        out = await this.engine.translate(texts, target, { pageLang: langBeforeTranslate || '' });
+      } catch {
+        if (!chrome.runtime || !chrome.runtime.id) teardown(); // the extension was reloaded or removed
+        return texts.map(() => null);
+      }
+      return texts.map((text, i) => {
+        const result = Array.isArray(out) ? out[i] : null;
+        if (typeof result === 'string' && result) {
+          this.#cachePut(this.#key(text, target), result);
+          return result;
+        }
+        return result === DEFER ? DEFER : null;
       });
     }
 
-    await Promise.all(
-      [...groups].map(async ([core, items]) => {
-        const translation = await inflight.get(cacheKey(target, core));
-        if (typeof translation !== 'string' || !translation) return;
-        if (!active || resolveTarget() !== target) return; // user switched off / changed language meanwhile
-        for (const { node, value } of items) applyTranslation(node, value, translation);
-      })
-    );
-  }
-
-  async function requestTranslations(texts, target) {
-    try {
-      const res = await chrome.runtime.sendMessage({ type: 'domtrans:translate', texts, tl: target });
-      if (!res || !res.ok || !Array.isArray(res.translations)) return null;
-      res.translations.forEach((t, i) => {
-        if (typeof t === 'string' && t) cachePut(cacheKey(target, texts[i]), t);
-      });
-      return res.translations;
-    } catch {
-      if (!chrome.runtime || !chrome.runtime.id) teardown(); // extension was reloaded or removed
-      return null;
+    #cachePut(key, value) {
+      this.#cache.set(key, value);
+      if (this.#cache.size > CACHE_LIMIT) this.#cache.delete(this.#cache.keys().next().value);
     }
-  }
 
-  function cacheKey(tl, core) {
-    return `${tl}\u0001${core}`;
-  }
+    #apply(node, original, translation) {
+      applyTranslation(node, original, translation);
+      this.#open.delete(node);
+      this.#deferred.delete(node);
+    }
 
-  function cachePut(key, value) {
-    cache.set(key, value);
-    if (cache.size > CACHE_LIMIT) cache.delete(cache.keys().next().value);
+    #markOpen(node) {
+      this.#open.add(node);
+      if (this.#open.size > OPEN_LIMIT) {
+        const oldest = this.#open.values().next().value;
+        this.#open.delete(oldest);
+        this.#deferred.delete(oldest);
+      }
+    }
+
+    #retryDeferred() {
+      if (this.#disposed || !this.#deferred.size) return;
+      const nodes = [...this.#deferred];
+      this.#deferred.clear();
+      for (const node of nodes) this.consider(node, { retry: true });
+    }
   }
 
   // ---- observers ------------------------------------------------------------
   const contentObserver = new MutationObserver((mutations) => {
-    if (!active) return;
-    const target = resolveTarget();
+    if (!session) return;
     for (const m of mutations) {
       if (m.type === 'childList') {
-        for (const n of m.addedNodes) collectFrom(n, target);
-      } else if (m.type === 'characterData') {
-        const n = m.target;
-        if (n.nodeType === Node.TEXT_NODE && n.isConnected) considerTextNode(n, target);
+        for (const n of m.addedNodes) forEachTextNode(n, (t) => session.consider(t));
+      } else if (m.type === 'characterData' && m.target.nodeType === Node.TEXT_NODE) {
+        session.consider(m.target);
       }
     }
   });
@@ -266,41 +302,26 @@
   const rootObserver = new MutationObserver(update);
 
   function start() {
-    active = true;
-    currentTarget = resolveTarget();
+    session = new Session(settings.mode, resolveTarget());
     contentObserver.observe(root, { childList: true, subtree: true, characterData: true });
   }
 
   function stop() {
-    active = false;
     contentObserver.disconnect();
-    clearTimeout(batchTimer);
-    batchTimer = 0;
-    pending.clear();
+    session.dispose();
+    session = null;
     restoreAll();
   }
 
-  /** Put back every text this script changed ("Show original"). */
-  function restoreAll() {
-    for (const [node, rec] of records) {
-      if (node.nodeValue === rec.translated) node.nodeValue = rec.original;
-    }
-    records.clear();
-  }
-
-  /** Target language changed while translating: undo ours and redo in the new language. */
-  function retarget(target) {
-    const redo = [];
-    for (const [node, rec] of records) {
-      if (node.nodeValue === rec.translated) {
-        node.nodeValue = rec.original;
-        if (node.isConnected) redo.push(node);
-      }
-    }
-    records.clear();
+  /**
+   * New mode or target language: undo our translations, then translate again
+   * both those nodes and the ones the old setup never finished.
+   */
+  function redo(change) {
+    const nodes = new Set([...restoreAll(), ...session.takeOpenNodes()]);
     contentObserver.takeRecords(); // drop the mutations we just caused
-    currentTarget = target;
-    for (const node of redo) considerTextNode(node, target);
+    change();
+    for (const node of nodes) session.consider(node, { retry: true });
   }
 
   function update() {
@@ -309,43 +330,55 @@
     if (!translated) langBeforeTranslate = normalizeLang(root.getAttribute('lang'));
 
     const shouldRun = settings.enabled && translated;
-    if (shouldRun && !active) start();
-    else if (!shouldRun && active) stop();
-    else if (active) {
+    if (!shouldRun) {
+      if (session) stop();
+      return;
+    }
+    if (!session) {
+      start();
+    } else if (session.mode !== settings.mode) {
+      redo(() => {
+        session.dispose();
+        session = new Session(settings.mode, resolveTarget());
+      });
+    } else {
       const target = resolveTarget();
-      if (target !== currentTarget) retarget(target);
+      if (target !== session.target) redo(() => session.setTarget(target));
     }
   }
 
   function teardown() {
     if (dead) return;
     dead = true;
-    active = false;
     contentObserver.disconnect();
     rootObserver.disconnect();
-    clearTimeout(batchTimer);
-    pending.clear();
+    session?.dispose();
+    session = null;
   }
 
   // ---- wiring ---------------------------------------------------------------
   rootObserver.observe(root, { attributes: true, attributeFilter: ['class', 'lang'] });
 
   chrome.storage.onChanged.addListener((changes, area) => {
-    if (area !== 'sync') return;
+    if (area !== 'sync' || dead) return;
+    const next = { ...settings };
     for (const key of Object.keys(DEFAULTS)) {
-      if (key in changes) settings[key] = changes[key].newValue ?? DEFAULTS[key];
+      if (key in changes) next[key] = changes[key].newValue;
     }
+    settings = sanitizeSettings(next);
     update();
   });
 
   chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
-    if (!msg || msg.type !== 'domtrans:status') return false;
+    if (!msg || msg.type !== MESSAGES.STATUS) return false;
     sendResponse({
       enabled: settings.enabled,
+      mode: settings.mode,
       chromeTranslated: isChromeTranslated(),
-      active,
-      target: active ? resolveTarget() : null,
+      active: Boolean(session),
+      target: session ? session.target : null,
       count: translatedCount,
+      engine: session ? session.engine.status() : null,
     });
     return false;
   });
@@ -353,7 +386,7 @@
   chrome.storage.sync
     .get(DEFAULTS)
     .then((stored) => {
-      settings = { ...DEFAULTS, ...stored };
+      settings = sanitizeSettings(stored);
     })
     .catch(() => {})
     .finally(update);

@@ -19,7 +19,10 @@
   "popupStatusActive": {
     "message": "Chrome 翻译已开启，新内容会翻译成$LANG$。",
     "placeholders": {
-      "lang": { "content": "$1", "example": "中文（简体）" }
+      "lang": {
+        "content": "$1",
+        "example": "中文（简体）"
+      }
     }
   },
   "popupStatusIdle": {
@@ -34,10 +37,90 @@
   "popupCount": {
     "message": "本页已补译 $COUNT$ 段新内容",
     "placeholders": {
-      "count": { "content": "$1", "example": "12" }
+      "count": {
+        "content": "$1",
+        "example": "12"
+      }
     }
   },
-  "popupNote": {
-    "message": "只处理 Chrome 翻译页面之后新出现的文字，这些文字会发送到 Google 翻译。"
+  "popupMode": {
+    "message": "翻译引擎"
+  },
+  "popupModeOnline": {
+    "message": "Google（在线）"
+  },
+  "popupModeOnlineHint": {
+    "message": "使用 Google 翻译的免费网页接口。整个浏览器每秒最多发一个请求，被 Google 限流时会自动暂停。"
+  },
+  "popupModeLocal": {
+    "message": "本机（Chrome 内置）"
+  },
+  "popupModeLocalHint": {
+    "message": "使用 Chrome 内置的翻译模型，不联网，也没有次数限制。需要桌面版 Chrome 138 或更高版本。"
+  },
+  "popupOnlinePaused": {
+    "message": "Google 正在限制请求，在线翻译已暂停，$SECONDS$ 秒后重试。",
+    "placeholders": {
+      "seconds": {
+        "content": "$1",
+        "example": "30"
+      }
+    }
+  },
+  "popupLocalReady": {
+    "message": "本机翻译：$SOURCE$ → $TARGET$",
+    "placeholders": {
+      "source": {
+        "content": "$1",
+        "example": "瑞典语"
+      },
+      "target": {
+        "content": "$2",
+        "example": "英语"
+      }
+    }
+  },
+  "popupLocalPreparing": {
+    "message": "正在准备本机模型…"
+  },
+  "popupLocalDownloading": {
+    "message": "正在下载语言模型… $PERCENT$%",
+    "placeholders": {
+      "percent": {
+        "content": "$1",
+        "example": "42"
+      }
+    }
+  },
+  "popupLocalNeedsGesture": {
+    "message": "在页面上任意点一下，即可开始本机翻译。Chrome 只允许网站在你操作页面之后使用（或下载）语言模型。"
+  },
+  "popupLocalUnsupportedPair": {
+    "message": "此设备上的 Chrome 不支持 $SOURCE$ → $TARGET$。请换一种目标语言，或切换到 Google（在线）。",
+    "placeholders": {
+      "source": {
+        "content": "$1",
+        "example": "瑞典语"
+      },
+      "target": {
+        "content": "$2",
+        "example": "马来语"
+      }
+    }
+  },
+  "popupLocalUnknownSource": {
+    "message": "无法判断此页面的语言，本机翻译无法开始。"
+  },
+  "popupLocalFailed": {
+    "message": "本机模型加载失败，DomTrans 会在一分钟后重试。"
+  },
+  "popupLocalUnsupportedBrowser": {
+    "message": "此浏览器不支持本机翻译，需要桌面版 Chrome 138 或更高版本。"
+  },
+  "popupNoteOnline": {
+    "message": "只处理 Chrome 翻译页面之后新出现的文字。此模式下，这些文字会发送到 Google 翻译。"
+  },
+  "popupNoteLocal": {
+    "message": "只处理 Chrome 翻译页面之后新出现的文字。此模式下，文字在本机翻译，不会离开浏览器。"
   }
 }

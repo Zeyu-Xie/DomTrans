@@ -16,7 +16,8 @@
       <span class="dot" aria-hidden="true"></span>
       <div>
         <p id="statusText"></p>
-        <p id="countText" class="count" hidden></p>
+        <p id="countText" class="detail" hidden></p>
+        <p id="engineText" class="detail" hidden></p>
       </div>
     </section>
 
@@ -28,13 +29,32 @@
       </span>
     </label>
 
+    <fieldset class="modes">
+      <legend data-i18n="popupMode"></legend>
+      <label class="mode">
+        <input type="radio" name="mode" value="online" />
+        <span>
+          <strong data-i18n="popupModeOnline"></strong>
+          <small data-i18n="popupModeOnlineHint"></small>
+        </span>
+      </label>
+      <label class="mode">
+        <input type="radio" name="mode" value="local" />
+        <span>
+          <strong data-i18n="popupModeLocal"></strong>
+          <small data-i18n="popupModeLocalHint"></small>
+        </span>
+      </label>
+    </fieldset>
+
     <label class="row">
       <span data-i18n="popupTarget"></span>
       <select id="targetLang"></select>
     </label>
 
-    <p class="note" data-i18n="popupNote"></p>
+    <p id="note" class="note"></p>
 
+    <script src="shared/settings.js"></script>
     <script src="popup.js"></script>
   </body>
 </html>

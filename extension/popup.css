@@ -27,6 +27,7 @@
 * { box-sizing: border-box; }
 
 body {
+  font: inherit; /* Chrome's stylesheet for extension pages shrinks body text to 75% */
   margin: 0;
   width: 300px;
   padding: 14px 16px 12px;
@@ -71,10 +72,12 @@ h1 {
 .status[data-state="active"] .dot { background: var(--ok); }
 .status[data-state="idle"] .dot { background: var(--idle); }
 
-.count {
+.detail {
   color: var(--muted);
   margin-top: 2px !important;
 }
+
+.detail[data-tone="warn"] { color: var(--idle); }
 
 .row {
   display: flex;
@@ -87,7 +90,7 @@ h1 {
 }
 
 select {
-  max-width: 160px;
+  max-width: 180px;
   font: inherit;
   color: inherit;
   background: transparent;
@@ -135,6 +138,52 @@ select {
 .switch input:checked + .slider { background: var(--accent); }
 .switch input:checked + .slider::after { transform: translateX(14px); }
 .switch input:focus-visible + .slider { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.modes {
+  min-width: 0;
+  margin: 0;
+  padding: 8px 0;
+  border: 0;
+  border-top: 1px solid var(--line);
+}
+
+.modes legend {
+  float: left;
+  width: 100%;
+  padding: 0;
+  margin-bottom: 2px;
+}
+
+.mode {
+  clear: both;
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  margin-top: 6px;
+  padding: 6px 8px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.mode:has(input:checked) { border-color: var(--accent); }
+
+.mode input {
+  flex: none;
+  margin: 3px 0 0;
+  accent-color: var(--accent);
+}
+
+.mode strong {
+  display: block;
+  font-weight: 600;
+}
+
+.mode small {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+}
 
 .note {
   margin: 8px 0 0;

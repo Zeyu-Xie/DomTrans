@@ -19,7 +19,10 @@
   "popupStatusActive": {
     "message": "Chrome translation is on. New content is translated into $LANG$.",
     "placeholders": {
-      "lang": { "content": "$1", "example": "Chinese (Simplified)" }
+      "lang": {
+        "content": "$1",
+        "example": "Chinese (Simplified)"
+      }
     }
   },
   "popupStatusIdle": {
@@ -34,10 +37,90 @@
   "popupCount": {
     "message": "$COUNT$ new text blocks translated on this page",
     "placeholders": {
-      "count": { "content": "$1", "example": "12" }
+      "count": {
+        "content": "$1",
+        "example": "12"
+      }
     }
   },
-  "popupNote": {
-    "message": "Only text that appears after Chrome has translated the page is handled. That text is sent to Google Translate."
+  "popupMode": {
+    "message": "Translation engine"
+  },
+  "popupModeOnline": {
+    "message": "Google (online)"
+  },
+  "popupModeOnlineHint": {
+    "message": "Google Translate's free web endpoint. At most one request per second for the whole browser; pauses on its own if Google rate-limits."
+  },
+  "popupModeLocal": {
+    "message": "On-device (Chrome)"
+  },
+  "popupModeLocalHint": {
+    "message": "Chrome's built-in translation model. Nothing is sent over the network and there are no limits. Needs Chrome 138 or later on desktop."
+  },
+  "popupOnlinePaused": {
+    "message": "Google is limiting requests, so online translation is paused. Retrying in $SECONDS$ s.",
+    "placeholders": {
+      "seconds": {
+        "content": "$1",
+        "example": "30"
+      }
+    }
+  },
+  "popupLocalReady": {
+    "message": "On-device: $SOURCE$ → $TARGET$",
+    "placeholders": {
+      "source": {
+        "content": "$1",
+        "example": "Swedish"
+      },
+      "target": {
+        "content": "$2",
+        "example": "English"
+      }
+    }
+  },
+  "popupLocalPreparing": {
+    "message": "Preparing the on-device model…"
+  },
+  "popupLocalDownloading": {
+    "message": "Downloading the language model… $PERCENT$%",
+    "placeholders": {
+      "percent": {
+        "content": "$1",
+        "example": "42"
+      }
+    }
+  },
+  "popupLocalNeedsGesture": {
+    "message": "Click anywhere on the page once to start on-device translation. Chrome only lets a site use (or download) a language model right after you interact with it."
+  },
+  "popupLocalUnsupportedPair": {
+    "message": "Chrome can't translate $SOURCE$ → $TARGET$ on this device. Pick another language, or switch to Google (online).",
+    "placeholders": {
+      "source": {
+        "content": "$1",
+        "example": "Swedish"
+      },
+      "target": {
+        "content": "$2",
+        "example": "Malay"
+      }
+    }
+  },
+  "popupLocalUnknownSource": {
+    "message": "Couldn't tell which language this page is in, so on-device translation can't start."
+  },
+  "popupLocalFailed": {
+    "message": "The on-device model couldn't be loaded. DomTrans will try again in a minute."
+  },
+  "popupLocalUnsupportedBrowser": {
+    "message": "On-device translation isn't available in this browser. It needs Chrome 138 or later on desktop."
+  },
+  "popupNoteOnline": {
+    "message": "Only text that appears after Chrome has translated the page is handled. In this mode that text is sent to Google Translate."
+  },
+  "popupNoteLocal": {
+    "message": "Only text that appears after Chrome has translated the page is handled. In this mode it is translated on this device and never leaves the browser."
   }
 }
