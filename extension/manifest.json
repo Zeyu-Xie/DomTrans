@@ -3,7 +3,7 @@
   "name": "__MSG_extName__",
   "short_name": "DomTrans",
   "description": "__MSG_extDescription__",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "default_locale": "en",
   "minimum_chrome_version": "105",
   "icons": {
@@ -20,15 +20,37 @@
       "32": "icons/icon32.png"
     }
   },
-  "permissions": ["storage"],
-  "host_permissions": ["https://translate.googleapis.com/*"],
+  "options_ui": {
+    "page": "options.html",
+    "open_in_tab": true
+  },
+  "permissions": [
+    "storage"
+  ],
+  "host_permissions": [
+    "https://translate.googleapis.com/*"
+  ],
   "background": {
-    "service_worker": "background.js"
+    "service_worker": "background.js",
+    "type": "module"
   },
   "content_scripts": [
     {
-      "matches": ["http://*/*", "https://*/*"],
-      "js": ["content.js"],
+      "matches": [
+        "http://*/*",
+        "https://*/*"
+      ],
+      "js": [
+        "shared/settings.js",
+        "content/contract.js",
+        "content/text.js",
+        "content/batcher.js",
+        "content/viewport-gate.js",
+        "engines/online/content-engine.js",
+        "engines/local/model-slot.js",
+        "engines/local/content-engine.js",
+        "content.js"
+      ],
       "run_at": "document_end",
       "all_frames": true
     }

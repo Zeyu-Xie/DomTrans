@@ -1,0 +1,98 @@
+/* DomTrans — colours, type and controls shared by the popup and the settings page. */
+
+:root {
+  color-scheme: light dark;
+  --bg: #ffffff;
+  --surface: #f6f8fa;
+  --fg: #1f2328;
+  --muted: #59636e;
+  --line: #d8dee4;
+  --accent: #a97c59;
+  --accent-fg: #ffffff;
+  --ok: #5f8a47;
+  --warn: #9a6700;
+  --error: #cf222e;
+  --off: #8c959f;
+  font: 13px/1.45 system-ui, -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #1f2328;
+    --surface: #262c33;
+    --fg: #e6edf3;
+    --muted: #9198a1;
+    --line: #3d444d;
+    --accent: #d2ae88;
+    --accent-fg: #1f2328;
+    --ok: #8db872;
+    --warn: #d29922;
+    --error: #ff7b72;
+    --off: #6e7681;
+  }
+}
+
+* { box-sizing: border-box; }
+
+body {
+  font: inherit; /* Chrome's stylesheet for extension pages shrinks body text to 75% */
+  margin: 0;
+  background: var(--bg);
+  color: var(--fg);
+}
+
+select,
+input[type="number"] {
+  font: inherit;
+  color: inherit;
+  background: transparent;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 3px 6px;
+}
+
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+input:disabled { opacity: 0.5; }
+
+/* On/off switch: <span class="switch"><input type="checkbox"><span class="slider"></span></span> */
+.switch {
+  position: relative;
+  flex: none;
+  width: 34px;
+  height: 20px;
+}
+
+.switch input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.slider {
+  position: absolute;
+  inset: 0;
+  border-radius: 10px;
+  background: var(--off);
+  transition: background 0.15s;
+  pointer-events: none;
+}
+
+.slider::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #fff;
+  transition: transform 0.15s;
+}
+
+.switch input:checked + .slider { background: var(--accent); }
+.switch input:checked + .slider::after { transform: translateX(14px); }
+.switch input:focus-visible + .slider { outline: 2px solid var(--accent); outline-offset: 2px; }
+.switch input:disabled + .slider { opacity: 0.5; }
