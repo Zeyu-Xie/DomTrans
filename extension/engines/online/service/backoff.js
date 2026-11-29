@@ -37,6 +37,12 @@ export class Backoff {
     this.#now = now;
   }
 
+  /** Changes the pauses; applies from the next failure on. */
+  configure({ baseMs, maxMs }) {
+    this.#baseMs = baseMs;
+    this.#maxMs = maxMs;
+  }
+
   /** Reads the saved state. Safe to call many times; only the first call reads. */
   load() {
     return (this.#loading ??= this.#read());

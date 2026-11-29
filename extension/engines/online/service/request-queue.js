@@ -61,6 +61,11 @@ export class RequestQueue {
     this.#o = { send, backoff, shouldSplit, sizeOf, maxRequestSize, minIntervalMs, maxWaiting, now, setTimer };
   }
 
+  /** Changes the spacing between requests; applies from the next request on. */
+  setMinInterval(ms) {
+    this.#o.minIntervalMs = ms;
+  }
+
   /** Number of texts waiting or on their way. */
   get size() {
     return this.#jobs.size;

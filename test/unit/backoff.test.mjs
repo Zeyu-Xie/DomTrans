@@ -21,6 +21,16 @@ test('each failure doubles the pause, up to the maximum; a success resets it', a
   assert.equal(await backoff.recordFailure(), 30_000);
 });
 
+test('configure() changes the pauses from the next failure on', async () => {
+  const backoff = new Backoff({ now: () => 0 });
+  assert.equal(await backoff.recordFailure(), 30_000);
+  backoff.configure({ baseMs: 5_000, maxMs: 60_000 });
+  assert.equal(await backoff.recordFailure(), 10_000);
+  assert.equal(await backoff.recordFailure(), 20_000);
+  await backoff.recordFailure();
+  assert.equal(await backoff.recordFailure(), 60_000, 'capped by the new maximum');
+});
+
 test('survives a service worker restart through storage', async () => {
   const storage = memoryStorage();
   let now = 1_000;

@@ -20,15 +20,26 @@
       "32": "icons/icon32.png"
     }
   },
-  "permissions": ["storage"],
-  "host_permissions": ["https://translate.googleapis.com/*"],
+  "options_ui": {
+    "page": "options.html",
+    "open_in_tab": true
+  },
+  "permissions": [
+    "storage"
+  ],
+  "host_permissions": [
+    "https://translate.googleapis.com/*"
+  ],
   "background": {
     "service_worker": "background.js",
     "type": "module"
   },
   "content_scripts": [
     {
-      "matches": ["http://*/*", "https://*/*"],
+      "matches": [
+        "http://*/*",
+        "https://*/*"
+      ],
       "js": [
         "shared/settings.js",
         "content/contract.js",

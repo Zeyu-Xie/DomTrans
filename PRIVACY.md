@@ -14,7 +14,7 @@ DomTrans is a Chrome extension that, while Chrome's built-in page translation is
 
 ## What data is stored
 
-- Your three settings (on/off, target language, translation mode) are kept in Chrome's `chrome.storage.sync` and synced with your Google account if Chrome sync is on.
+- Your settings (on/off, target language, translation mode, and anything you change on the settings page) are kept in Chrome's `chrome.storage.sync` and synced with your Google account if Chrome sync is on.
 - In Google (online) mode, translations (the original text and its translation) are cached in the extension's own storage on your device (IndexedDB) for up to 30 days, so the same text is not sent twice. The cache never leaves your device and is deleted when you remove the extension.
 - Whether Google is currently limiting requests (a failure count and a time) is kept in `chrome.storage.session`, which Chrome clears when it closes.
 - Each tab also keeps translations in memory while it is open.

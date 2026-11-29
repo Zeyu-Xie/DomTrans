@@ -7,35 +7,26 @@
     "message": "When Chrome's built-in page translation is on, also translates menus, pop-ups and other content that appears later.",
     "description": "Short description, max 132 characters."
   },
-  "popupEnable": {
-    "message": "Translate new content"
-  },
-  "popupTarget": {
-    "message": "Translate into"
-  },
-  "popupTargetAuto": {
-    "message": "Auto (same as Chrome)"
-  },
   "popupStatusActive": {
-    "message": "Chrome translation is on. New content is translated into $LANG$.",
+    "message": "Translating new content → $LANG$",
     "placeholders": {
       "lang": {
         "content": "$1",
-        "example": "Chinese (Simplified)"
+        "example": "English"
       }
     }
   },
   "popupStatusIdle": {
-    "message": "Chrome translation is off on this page. Translate the page with Chrome first; DomTrans then takes care of content that appears later."
+    "message": "Chrome translation is off on this page"
   },
   "popupStatusDisabled": {
-    "message": "DomTrans is switched off."
+    "message": "Switched off"
   },
   "popupStatusUnavailable": {
-    "message": "DomTrans isn't running on this page. It can't run on chrome:// pages; if you just installed or updated it, reload the page."
+    "message": "Not running on this page (try reloading)"
   },
   "popupCount": {
-    "message": "$COUNT$ new text blocks translated on this page",
+    "message": "$COUNT$ translated",
     "placeholders": {
       "count": {
         "content": "$1",
@@ -43,23 +34,29 @@
       }
     }
   },
+  "popupEnable": {
+    "message": "Translate new content"
+  },
   "popupMode": {
-    "message": "Translation engine"
+    "message": "Engine"
   },
   "popupModeOnline": {
-    "message": "Google (online)"
-  },
-  "popupModeOnlineHint": {
-    "message": "Google Translate's free web endpoint. At most one request per second for the whole browser; pauses on its own if Google rate-limits."
+    "message": "Online"
   },
   "popupModeLocal": {
-    "message": "On-device (Chrome)"
+    "message": "On-device"
   },
-  "popupModeLocalHint": {
-    "message": "Chrome's built-in translation model. Nothing is sent over the network and there are no limits. Needs Chrome 138 or later on desktop."
+  "popupTarget": {
+    "message": "Translate into"
+  },
+  "popupTargetAuto": {
+    "message": "Auto"
+  },
+  "popupSettings": {
+    "message": "Settings"
   },
   "popupOnlinePaused": {
-    "message": "Google is limiting requests, so online translation is paused. Retrying in $SECONDS$ s.",
+    "message": "Rate-limited by Google, retrying in $SECONDS$ s",
     "placeholders": {
       "seconds": {
         "content": "$1",
@@ -67,24 +64,11 @@
       }
     }
   },
-  "popupLocalReady": {
-    "message": "On-device: $SOURCE$ → $TARGET$",
-    "placeholders": {
-      "source": {
-        "content": "$1",
-        "example": "Swedish"
-      },
-      "target": {
-        "content": "$2",
-        "example": "English"
-      }
-    }
-  },
   "popupLocalPreparing": {
-    "message": "Preparing the on-device model…"
+    "message": "Preparing model…"
   },
   "popupLocalDownloading": {
-    "message": "Downloading the language model… $PERCENT$%",
+    "message": "Downloading model $PERCENT$%",
     "placeholders": {
       "percent": {
         "content": "$1",
@@ -93,10 +77,10 @@
     }
   },
   "popupLocalNeedsGesture": {
-    "message": "Click anywhere on the page once to start on-device translation. Chrome only lets a site use (or download) a language model right after you interact with it."
+    "message": "Click the page once to start"
   },
   "popupLocalUnsupportedPair": {
-    "message": "Chrome can't translate $SOURCE$ → $TARGET$ on this device. Pick another language, or switch to Google (online).",
+    "message": "On-device can't do $SOURCE$ → $TARGET$",
     "placeholders": {
       "source": {
         "content": "$1",
@@ -109,18 +93,130 @@
     }
   },
   "popupLocalUnknownSource": {
-    "message": "Couldn't tell which language this page is in, so on-device translation can't start."
+    "message": "Can't tell the page's language"
   },
   "popupLocalFailed": {
-    "message": "The on-device model couldn't be loaded. DomTrans will try again in a minute."
+    "message": "Model failed to load; retrying soon"
   },
   "popupLocalUnsupportedBrowser": {
-    "message": "On-device translation isn't available in this browser. It needs Chrome 138 or later on desktop."
+    "message": "Needs Chrome 138+ on desktop"
   },
-  "popupNoteOnline": {
-    "message": "Only text that appears after Chrome has translated the page is handled. In this mode that text is sent to Google Translate."
+  "optionsTitle": {
+    "message": "DomTrans settings"
   },
-  "popupNoteLocal": {
-    "message": "Only text that appears after Chrome has translated the page is handled. In this mode it is translated on this device and never leaves the browser."
+  "optionsSave": {
+    "message": "Save"
+  },
+  "optionsReset": {
+    "message": "Restore defaults"
+  },
+  "optionsSaved": {
+    "message": "Saved"
+  },
+  "optionsResetDone": {
+    "message": "Defaults restored"
+  },
+  "optionsUnsaved": {
+    "message": "Unsaved changes"
+  },
+  "optionsInvalid": {
+    "message": "Fix the highlighted fields"
+  },
+  "optionsErrorRange": {
+    "message": "Whole number from $MIN$ to $MAX$",
+    "placeholders": {
+      "min": {
+        "content": "$1",
+        "example": "0"
+      },
+      "max": {
+        "content": "$2",
+        "example": "5000"
+      }
+    }
+  },
+  "optionsErrorAtLeast": {
+    "message": "Can't be less than “$OTHER$”",
+    "placeholders": {
+      "other": {
+        "content": "$1",
+        "example": "Wait after new content settles"
+      }
+    }
+  },
+  "optSection_general": {
+    "message": "General"
+  },
+  "optSection_online": {
+    "message": "Online (Google)"
+  },
+  "optSection_local": {
+    "message": "On-device (Chrome)"
+  },
+  "opt_maxTextChars": {
+    "message": "Longest text to translate"
+  },
+  "opt_retranslateLimit": {
+    "message": "Max translations of one text per 10 s"
+  },
+  "opt_minIntervalMs": {
+    "message": "Minimum time between requests"
+  },
+  "opt_batchDelayMs": {
+    "message": "Wait after new content settles"
+  },
+  "opt_batchMaxWaitMs": {
+    "message": "Longest wait"
+  },
+  "opt_onlyVisible": {
+    "message": "Only translate what's on screen"
+  },
+  "opt_visibleMarginPx": {
+    "message": "Also translate this far off screen"
+  },
+  "opt_pauseWhenHidden": {
+    "message": "Pause in background tabs"
+  },
+  "opt_skipMostlyNumeric": {
+    "message": "Skip mostly-numeric text (prices, clocks)"
+  },
+  "opt_backoffBaseSec": {
+    "message": "First pause after an error"
+  },
+  "opt_backoffMaxMin": {
+    "message": "Longest pause"
+  },
+  "opt_cacheDays": {
+    "message": "Keep cached translations for"
+  },
+  "opt_detectMinChars": {
+    "message": "Detect language of text from"
+  },
+  "opt_detectConfidencePct": {
+    "message": "Minimum detection confidence"
+  },
+  "unit_ms": {
+    "message": "ms"
+  },
+  "unit_s": {
+    "message": "s"
+  },
+  "unit_min": {
+    "message": "min"
+  },
+  "unit_px": {
+    "message": "px"
+  },
+  "unit_chars": {
+    "message": "chars"
+  },
+  "unit_times": {
+    "message": "times"
+  },
+  "unit_days": {
+    "message": "days"
+  },
+  "unit_percent": {
+    "message": "%"
   }
 }

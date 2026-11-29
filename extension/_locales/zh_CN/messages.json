@@ -7,35 +7,26 @@
     "message": "在 Chrome 自带网页翻译开启时，自动翻译之后才出现的菜单、弹窗等新内容。",
     "description": "Short description, max 132 characters."
   },
-  "popupEnable": {
-    "message": "补译新内容"
-  },
-  "popupTarget": {
-    "message": "翻译成"
-  },
-  "popupTargetAuto": {
-    "message": "自动（与 Chrome 一致）"
-  },
   "popupStatusActive": {
-    "message": "Chrome 翻译已开启，新内容会翻译成$LANG$。",
+    "message": "正在补译 → $LANG$",
     "placeholders": {
       "lang": {
         "content": "$1",
-        "example": "中文（简体）"
+        "example": "英语"
       }
     }
   },
   "popupStatusIdle": {
-    "message": "此页面没有开启 Chrome 翻译。先用 Chrome 翻译这个页面，之后新出现的内容由 DomTrans 接手。"
+    "message": "此页未开启 Chrome 翻译"
   },
   "popupStatusDisabled": {
-    "message": "DomTrans 已关闭。"
+    "message": "已关闭"
   },
   "popupStatusUnavailable": {
-    "message": "DomTrans 没有在此页面运行。chrome:// 等页面不支持；如果刚安装或更新，请刷新页面。"
+    "message": "此页不可用（可尝试刷新）"
   },
   "popupCount": {
-    "message": "本页已补译 $COUNT$ 段新内容",
+    "message": "已补译 $COUNT$ 段",
     "placeholders": {
       "count": {
         "content": "$1",
@@ -43,23 +34,29 @@
       }
     }
   },
+  "popupEnable": {
+    "message": "补译新内容"
+  },
   "popupMode": {
-    "message": "翻译引擎"
+    "message": "引擎"
   },
   "popupModeOnline": {
-    "message": "Google（在线）"
-  },
-  "popupModeOnlineHint": {
-    "message": "使用 Google 翻译的免费网页接口。整个浏览器每秒最多发一个请求，被 Google 限流时会自动暂停。"
+    "message": "在线"
   },
   "popupModeLocal": {
-    "message": "本机（Chrome 内置）"
+    "message": "本机"
   },
-  "popupModeLocalHint": {
-    "message": "使用 Chrome 内置的翻译模型，不联网，也没有次数限制。需要桌面版 Chrome 138 或更高版本。"
+  "popupTarget": {
+    "message": "翻译成"
+  },
+  "popupTargetAuto": {
+    "message": "自动"
+  },
+  "popupSettings": {
+    "message": "设置"
   },
   "popupOnlinePaused": {
-    "message": "Google 正在限制请求，在线翻译已暂停，$SECONDS$ 秒后重试。",
+    "message": "Google 限流，$SECONDS$ 秒后重试",
     "placeholders": {
       "seconds": {
         "content": "$1",
@@ -67,24 +64,11 @@
       }
     }
   },
-  "popupLocalReady": {
-    "message": "本机翻译：$SOURCE$ → $TARGET$",
-    "placeholders": {
-      "source": {
-        "content": "$1",
-        "example": "瑞典语"
-      },
-      "target": {
-        "content": "$2",
-        "example": "英语"
-      }
-    }
-  },
   "popupLocalPreparing": {
-    "message": "正在准备本机模型…"
+    "message": "正在准备模型…"
   },
   "popupLocalDownloading": {
-    "message": "正在下载语言模型… $PERCENT$%",
+    "message": "正在下载模型 $PERCENT$%",
     "placeholders": {
       "percent": {
         "content": "$1",
@@ -93,10 +77,10 @@
     }
   },
   "popupLocalNeedsGesture": {
-    "message": "在页面上任意点一下，即可开始本机翻译。Chrome 只允许网站在你操作页面之后使用（或下载）语言模型。"
+    "message": "点一下页面即可启用"
   },
   "popupLocalUnsupportedPair": {
-    "message": "此设备上的 Chrome 不支持 $SOURCE$ → $TARGET$。请换一种目标语言，或切换到 Google（在线）。",
+    "message": "本机不支持 $SOURCE$ → $TARGET$",
     "placeholders": {
       "source": {
         "content": "$1",
@@ -109,18 +93,130 @@
     }
   },
   "popupLocalUnknownSource": {
-    "message": "无法判断此页面的语言，本机翻译无法开始。"
+    "message": "无法识别页面语言"
   },
   "popupLocalFailed": {
-    "message": "本机模型加载失败，DomTrans 会在一分钟后重试。"
+    "message": "模型加载失败，稍后重试"
   },
   "popupLocalUnsupportedBrowser": {
-    "message": "此浏览器不支持本机翻译，需要桌面版 Chrome 138 或更高版本。"
+    "message": "需要桌面版 Chrome 138+"
   },
-  "popupNoteOnline": {
-    "message": "只处理 Chrome 翻译页面之后新出现的文字。此模式下，这些文字会发送到 Google 翻译。"
+  "optionsTitle": {
+    "message": "DomTrans 设置"
   },
-  "popupNoteLocal": {
-    "message": "只处理 Chrome 翻译页面之后新出现的文字。此模式下，文字在本机翻译，不会离开浏览器。"
+  "optionsSave": {
+    "message": "保存"
+  },
+  "optionsReset": {
+    "message": "恢复默认设置"
+  },
+  "optionsSaved": {
+    "message": "已保存"
+  },
+  "optionsResetDone": {
+    "message": "已恢复默认设置"
+  },
+  "optionsUnsaved": {
+    "message": "有未保存的更改"
+  },
+  "optionsInvalid": {
+    "message": "请修正标红的项"
+  },
+  "optionsErrorRange": {
+    "message": "请输入 $MIN$–$MAX$ 的整数",
+    "placeholders": {
+      "min": {
+        "content": "$1",
+        "example": "0"
+      },
+      "max": {
+        "content": "$2",
+        "example": "5000"
+      }
+    }
+  },
+  "optionsErrorAtLeast": {
+    "message": "不能小于“$OTHER$”",
+    "placeholders": {
+      "other": {
+        "content": "$1",
+        "example": "新内容稳定后等待"
+      }
+    }
+  },
+  "optSection_general": {
+    "message": "通用"
+  },
+  "optSection_online": {
+    "message": "在线模式（Google）"
+  },
+  "optSection_local": {
+    "message": "本机模式（Chrome）"
+  },
+  "opt_maxTextChars": {
+    "message": "单段文字最长"
+  },
+  "opt_retranslateLimit": {
+    "message": "同一处文字 10 秒内最多翻译"
+  },
+  "opt_minIntervalMs": {
+    "message": "请求最短间隔"
+  },
+  "opt_batchDelayMs": {
+    "message": "新内容稳定后等待"
+  },
+  "opt_batchMaxWaitMs": {
+    "message": "最长等待"
+  },
+  "opt_onlyVisible": {
+    "message": "只翻译屏幕上看得到的内容"
+  },
+  "opt_visibleMarginPx": {
+    "message": "屏幕外提前翻译的距离"
+  },
+  "opt_pauseWhenHidden": {
+    "message": "后台标签页暂停"
+  },
+  "opt_skipMostlyNumeric": {
+    "message": "跳过以数字为主的文字（价格、时间）"
+  },
+  "opt_backoffBaseSec": {
+    "message": "出错后首次暂停"
+  },
+  "opt_backoffMaxMin": {
+    "message": "最长暂停"
+  },
+  "opt_cacheDays": {
+    "message": "译文缓存保留"
+  },
+  "opt_detectMinChars": {
+    "message": "单独识别语言的最短文字"
+  },
+  "opt_detectConfidencePct": {
+    "message": "语言识别最低可信度"
+  },
+  "unit_ms": {
+    "message": "毫秒"
+  },
+  "unit_s": {
+    "message": "秒"
+  },
+  "unit_min": {
+    "message": "分钟"
+  },
+  "unit_px": {
+    "message": "像素"
+  },
+  "unit_chars": {
+    "message": "字"
+  },
+  "unit_times": {
+    "message": "次"
+  },
+  "unit_days": {
+    "message": "天"
+  },
+  "unit_percent": {
+    "message": "%"
   }
 }

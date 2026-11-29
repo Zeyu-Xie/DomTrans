@@ -10,7 +10,7 @@ const FILES = ['shared/settings.js', 'content/contract.js', 'engines/local/model
  * APIs that behave like Chrome's: create() needs user activation unless the
  * model is "available".
  */
-function setup({ availability = 'available', activation = false, detector = null, withTranslator = true, createFails = null } = {}) {
+function setup({ availability = 'available', activation = false, detector = null, withTranslator = true, createFails = null, options = {} } = {}) {
   const userActivation = { isActive: activation };
   const listeners = new Map();
   const created = [];
@@ -53,7 +53,10 @@ function setup({ availability = 'available', activation = false, detector = null
 
   const ctx = loadClassic(FILES, globals);
   let readyCalls = 0;
-  const engine = ctx.DomTrans.contract.createEngine('local', { onReady: () => readyCalls++ });
+  const engine = ctx.DomTrans.contract.createEngine('local', {
+    onReady: () => readyCalls++,
+    options: { ...ctx.DomTransShared.DEFAULT_CONFIG.local, ...options },
+  });
 
   return {
     engine,
@@ -162,6 +165,17 @@ test('ignores detections that are not confident', async () => {
   assert.deepEqual(await translate(engine, ['Det här är en ganska lång svensk mening'], 'zh-CN', 'sv'), [
     '[sv>zh]Det här är en ganska lång svensk mening',
   ]);
+});
+
+test('takes its scheduling and detection thresholds from the configuration', async () => {
+  const detector = fakeDetector(() => [{ detectedLanguage: 'en', confidence: 0.5 }]);
+  const strict = setup({ detector });
+  assert.deepEqual(await translate(strict.engine, ['Short text'], 'zh-CN', 'sv'), ['[sv>zh]Short text'], 'too short and not confident enough');
+
+  const loose = setup({ detector, options: { detectMinChars: 5, detectConfidencePct: 40, onlyVisible: true, batchDelayMs: 10 } });
+  assert.deepEqual(await translate(loose.engine, ['Short text'], 'zh-CN', 'sv'), ['[en>zh]Short text']);
+  assert.equal(loose.engine.policy.onlyVisible, true);
+  assert.equal(loose.engine.policy.batchDelayMs, 10);
 });
 
 test('gives up when the page language is unknown and there is no detector', async () => {

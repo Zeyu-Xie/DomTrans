@@ -8,9 +8,6 @@
   const NS = globalThis.DomTrans;
   if (NS.text) return;
 
-  /** Text longer than this is left alone. */
-  const MAX_TEXT_CHARS = 2000;
-
   /** Text that has digits but fewer letters than this counts as "mostly numeric". */
   const MIN_LETTERS_BESIDE_DIGITS = 4;
 
@@ -68,9 +65,9 @@
 
   const count = (text, re) => (text.match(re) || []).length;
 
-  /** Has the text any letter at all, and is it short enough to translate? */
-  function isTranslatableText(core) {
-    return core.length > 0 && core.length <= MAX_TEXT_CHARS && HAS_LETTER.test(core);
+  /** Has the text any letter at all, and is it no longer than maxChars? */
+  function isTranslatableText(core, maxChars) {
+    return core.length > 0 && core.length <= maxChars && HAS_LETTER.test(core);
   }
 
   /**

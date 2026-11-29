@@ -21,18 +21,6 @@
   const { DEFER } = NS.contract;
   const { ModelSlot } = NS.local;
 
-  /** See SchedulingPolicy in content/contract.js. */
-  const POLICY = Object.freeze({
-    batchDelayMs: 50,
-    batchMaxWaitMs: 300,
-    onlyVisible: false, // translating costs no requests, so don't make the user wait
-    pauseWhenHidden: true, // but don't spend CPU on a tab nobody is looking at
-    skipMostlyNumeric: false,
-  });
-
-  /** Shorter text is assumed to be in the page's language: detection on a word or two is guesswork. */
-  const MIN_DETECT_CHARS = 24;
-  const MIN_DETECT_CONFIDENCE = 0.7;
   /** A model that failed to load (e.g. download interrupted) is tried again after this long. */
   const RETRY_FAILED_AFTER_MS = 60_000;
   /** Slot states in which the model may still become ready. */
@@ -80,10 +68,10 @@
     }
   }
 
-  async function detectLanguage(detector, text) {
+  async function detectLanguage(detector, text, minConfidence) {
     try {
       const [best] = await detector.detect(text);
-      if (best && best.detectedLanguage !== 'und' && best.confidence >= MIN_DETECT_CONFIDENCE) {
+      if (best && best.detectedLanguage !== 'und' && best.confidence >= minConfidence) {
         return toModelLang(best.detectedLanguage);
       }
     } catch {
@@ -102,20 +90,33 @@
   }
 
   /** Stand-in when the browser has no Translator API (older Chrome, mobile, other browsers). */
-  function createUnsupportedEngine() {
+  function createUnsupportedEngine(policy) {
     return {
       id: MODES.LOCAL,
-      policy: POLICY,
+      policy,
       translate: async (texts) => texts.map(() => null),
       status: () => ({ state: 'unsupported-browser' }),
       dispose() {},
     };
   }
 
-  /** @returns {Engine} See content/contract.js. */
+  /**
+   * Scheduling and language detection come from the configuration (section
+   * "local"). By default nothing waits to be visible, since translating costs
+   * no requests, but hidden tabs still pause so no CPU goes to a tab nobody
+   * is looking at. Text shorter than detectMinChars is assumed to be in the
+   * page's language: detecting a word or two is guesswork.
+   *
+   * @returns {Engine} See content/contract.js.
+   */
   function createLocalEngine(host, apis = globalThis) {
+    const { options } = host;
+    const policy = NS.contract.policyFrom(options);
+    const minDetectChars = options.detectMinChars;
+    const minConfidence = options.detectConfidencePct / 100;
+
     const { Translator, LanguageDetector } = apis;
-    if (typeof Translator?.create !== 'function') return createUnsupportedEngine();
+    if (typeof Translator?.create !== 'function') return createUnsupportedEngine(policy);
 
     /** @type {Map<string, ModelSlot>} `${source}>${target}` → slot */
     const translators = new Map();
@@ -168,19 +169,19 @@
      */
     async function sourcesFor(texts, pageLang) {
       const det = await detectorSlot();
-      const detect = det && det.state === 'ready' ? (text) => detectLanguage(det.instance, text) : null;
+      const detect = det && det.state === 'ready' ? (text) => detectLanguage(det.instance, text, minConfidence) : null;
 
       let fallback = toModelLang(pageLang) || inferredPageLang;
       if (!fallback && detect) {
         const sample = texts.join('\n');
-        if (sample.length >= MIN_DETECT_CHARS) fallback = inferredPageLang = await detect(sample);
+        if (sample.length >= minDetectChars) fallback = inferredPageLang = await detect(sample);
       }
       const unknown = det && WAITING.has(det.state) ? DEFER : null;
       if (!fallback && unknown === DEFER) focus = { slot: det, source: '' };
 
       return Promise.all(
         texts.map(async (text) => {
-          if (detect && text.length >= MIN_DETECT_CHARS) {
+          if (detect && text.length >= minDetectChars) {
             const lang = await detect(text);
             if (lang) return lang;
           }
@@ -252,7 +253,7 @@
       detector = null;
     }
 
-    return { id: MODES.LOCAL, policy: POLICY, translate, status, dispose };
+    return { id: MODES.LOCAL, policy, translate, status, dispose };
   }
 
   NS.contract.registerEngine(MODES.LOCAL, (host) => createLocalEngine(host));

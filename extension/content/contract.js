@@ -9,7 +9,8 @@
  * @typedef {object} SchedulingPolicy  How the controller should feed text to an engine.
  * @property {number}  batchDelayMs      Send a batch once no new text has appeared for this long…
  * @property {number}  batchMaxWaitMs    …but no later than this after the first text of the batch.
- * @property {boolean} onlyVisible       Hold text back until it is on (or near) the screen.
+ * @property {boolean} onlyVisible       Hold text back until it is on (or near) the screen…
+ * @property {number}  visibleMarginPx   …or within this many pixels of it.
  * @property {boolean} pauseWhenHidden   Hold batches while the tab is in the background.
  * @property {boolean} skipMostlyNumeric Ignore text that is mostly digits (prices, clocks, counters).
  *
@@ -31,6 +32,7 @@
  *
  * @typedef {object} EngineHost  What the controller gives an engine factory.
  * @property {() => void} onReady  Call when text that was DEFERred can be retried.
+ * @property {object} options  The engine's own section of the configuration (CONFIG_SCHEMA in shared/settings.js).
  *
  * @typedef {(host: EngineHost) => Engine} EngineFactory
  */
@@ -58,6 +60,12 @@
       const factory = factories.get(id);
       if (!factory) throw new Error(`DomTrans: unknown engine "${id}"`);
       return factory(host);
+    },
+
+    /** The SchedulingPolicy fields of an engine's configuration section. */
+    policyFrom(options) {
+      const { batchDelayMs, batchMaxWaitMs, onlyVisible, visibleMarginPx, pauseWhenHidden, skipMostlyNumeric } = options;
+      return Object.freeze({ batchDelayMs, batchMaxWaitMs, onlyVisible, visibleMarginPx, pauseWhenHidden, skipMostlyNumeric });
     },
   });
 })();

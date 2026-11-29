@@ -12,20 +12,18 @@
   const NS = globalThis.DomTrans;
   const { MODES, MESSAGES } = globalThis.DomTransShared;
 
-  /** See SchedulingPolicy in content/contract.js. */
-  const POLICY = Object.freeze({
-    batchDelayMs: 300, // let a menu or list finish rendering, then send it in one go
-    batchMaxWaitMs: 1500,
-    onlyVisible: true, // closed menus and off-screen lists cost nothing
-    pauseWhenHidden: true, // background tabs send nothing
-    skipMostlyNumeric: true, // live prices and clocks would be a new request on every tick
-  });
-
-  /** @returns {Engine} See content/contract.js. */
-  function createOnlineEngine() {
+  /**
+   * The scheduling comes from the configuration (section "online"). Its
+   * defaults send as little as possible: batches wait for the page to settle,
+   * only visible text is sent, background tabs send nothing, and prices and
+   * clocks, which would be a new request on every tick, are skipped.
+   *
+   * @returns {Engine} See content/contract.js.
+   */
+  function createOnlineEngine({ options }) {
     return {
       id: MODES.ONLINE,
-      policy: POLICY,
+      policy: NS.contract.policyFrom(options),
 
       async translate(texts, target) {
         const res = await chrome.runtime.sendMessage({ type: MESSAGES.ONLINE_TRANSLATE, texts, tl: target });

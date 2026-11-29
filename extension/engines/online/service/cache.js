@@ -50,6 +50,11 @@ export class TranslationCache {
     this.#now = now;
   }
 
+  /** Changes how long entries are kept; applies to reads and pruning from now on. */
+  setTtl(ms) {
+    this.#ttlMs = ms;
+  }
+
   /**
    * @param {string[]} keys
    * @returns {Promise<Map<string, string>>} the keys that were found

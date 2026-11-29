@@ -31,6 +31,10 @@ const selectedMode = () => modeInputs().find((input) => input.checked)?.value ??
 async function init() {
   document.documentElement.lang = uiLang;
   for (const el of document.querySelectorAll('[data-i18n]')) el.textContent = msg(el.dataset.i18n);
+  for (const el of document.querySelectorAll('[data-i18n-label]')) {
+    el.title = msg(el.dataset.i18nLabel);
+    el.setAttribute('aria-label', el.title);
+  }
 
   const select = $('targetLang');
   select.append(new Option(msg('popupTargetAuto'), 'auto'));
@@ -40,16 +44,14 @@ async function init() {
   $('enabled').checked = settings.enabled;
   select.value = LANGS.includes(settings.targetLang) ? settings.targetLang : 'auto';
   for (const input of modeInputs()) input.checked = input.value === settings.mode;
-  showNote(settings.mode);
 
   $('enabled').addEventListener('change', (e) => save({ enabled: e.target.checked }));
   select.addEventListener('change', (e) => save({ targetLang: e.target.value }));
-  for (const input of modeInputs()) {
-    input.addEventListener('change', () => {
-      showNote(input.value);
-      save({ mode: input.value });
-    });
-  }
+  for (const input of modeInputs()) input.addEventListener('change', () => save({ mode: input.value }));
+  $('openSettings').addEventListener('click', () => {
+    chrome.runtime.openOptionsPage();
+    window.close();
+  });
 
   await refreshStatus();
   setInterval(refreshStatus, REFRESH_MS);
@@ -58,10 +60,6 @@ async function init() {
 async function save(values) {
   await chrome.storage.sync.set(values);
   setTimeout(refreshStatus, 50);
-}
-
-function showNote(mode) {
-  $('note').textContent = msg(mode === MODES.LOCAL ? 'popupNoteLocal' : 'popupNoteOnline');
 }
 
 /** Asks the content script in the active tab's main frame what is going on. */
@@ -77,39 +75,27 @@ async function pageStatus() {
 
 async function refreshStatus() {
   const status = await pageStatus();
-  const box = $('status');
-  const count = $('countText');
-
-  if (!status) {
-    box.dataset.state = 'unknown';
-    $('statusText').textContent = msg('popupStatusUnavailable');
-    count.hidden = true;
-  } else {
-    if (!status.enabled) {
-      box.dataset.state = 'off';
-      $('statusText').textContent = msg('popupStatusDisabled');
-    } else if (status.active) {
-      box.dataset.state = 'active';
-      $('statusText').textContent = msg('popupStatusActive', [langName(status.target)]);
-    } else {
-      box.dataset.state = 'idle';
-      $('statusText').textContent = msg('popupStatusIdle');
-    }
-    count.hidden = !(status.count > 0);
-    if (status.count > 0) count.textContent = msg('popupCount', [String(status.count)]);
-  }
-
+  const [state, text] = !status
+    ? ['unknown', msg('popupStatusUnavailable')]
+    : !status.enabled
+      ? ['off', msg('popupStatusDisabled')]
+      : status.active
+        ? ['active', msg('popupStatusActive', [langName(status.target)]) + countSuffix(status.count)]
+        : ['idle', msg('popupStatusIdle')];
+  $('status').dataset.state = state;
+  $('statusText').textContent = text;
   showEngineDetail(await describeEngine(selectedMode(), status));
 }
 
-/** @returns {Promise<{ text: string, tone?: 'warn' } | null>} */
+const countSuffix = (count) => (count > 0 ? ` · ${msg('popupCount', [String(count)])}` : '');
+
+/** One short line about the engine, only when something needs attention. */
 async function describeEngine(mode, status) {
   if (mode === MODES.ONLINE) {
     const res = await chrome.runtime.sendMessage({ type: MESSAGES.ONLINE_STATUS }).catch(() => null);
-    if (res && res.ok && res.pausedForMs > 0) {
-      return { text: msg('popupOnlinePaused', [String(Math.ceil(res.pausedForMs / 1000))]), tone: 'warn' };
-    }
-    return null;
+    return res && res.ok && res.pausedForMs > 0
+      ? { text: msg('popupOnlinePaused', [String(Math.ceil(res.pausedForMs / 1000))]), tone: 'warn' }
+      : null;
   }
 
   // On-device: only the page knows how its models are doing.
@@ -117,8 +103,6 @@ async function describeEngine(mode, status) {
   if (!engine) return null;
   const pair = () => [langName(engine.source), langName(engine.target)];
   switch (engine.state) {
-    case 'ready':
-      return { text: msg('popupLocalReady', pair()) };
     case 'preparing':
       return { text: msg('popupLocalPreparing') };
     case 'downloading':
@@ -134,7 +118,7 @@ async function describeEngine(mode, status) {
     case 'unsupported-browser':
       return { text: msg('popupLocalUnsupportedBrowser'), tone: 'warn' };
     default:
-      return null;
+      return null; // ready or idle: nothing to say
   }
 }
 

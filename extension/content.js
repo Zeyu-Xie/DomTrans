@@ -11,6 +11,7 @@
  * How text is translated is entirely up to the engine (engines/online or
  * engines/local); this file only knows the interface in content/contract.js.
  * The engine also tells the controller how to feed it (its SchedulingPolicy).
+ * Saved changes on the settings page apply at once: the session is rebuilt.
  */
 (() => {
   'use strict';
@@ -22,21 +23,21 @@
   const root = document.documentElement;
   if (!(root instanceof HTMLElement)) return; // XML / SVG documents
 
-  const { DEFAULTS, MESSAGES, sanitizeSettings } = globalThis.DomTransShared;
+  const { DEFAULTS, MESSAGES, CONFIG_KEY, DEFAULT_CONFIG, sanitizeSettings, sanitizeConfig } = globalThis.DomTransShared;
   const { DEFER, createEngine } = NS.contract;
   const { normalizeLang, parentAllowed, splitText, isTranslatableText, isMostlyNumeric, isInTargetScript, forEachTextNode } =
     NS.text;
   const { Batcher, ViewportGate } = NS;
 
-  // ---- tuning -------------------------------------------------------------
-  const RETRANSLATE_LIMIT = 3; // per text node, within the window below
-  const RETRANSLATE_WINDOW_MS = 10_000; // stops e.g. live tickers from flooding the engine
+  // ---- tuning (the rest is in the configuration, see shared/settings.js) ---
+  const RETRANSLATE_WINDOW_MS = 10_000; // config.general.retranslateLimit applies within this window
   const CACHE_LIMIT = 5000;
   const RECORD_LIMIT = 4000;
   const OPEN_LIMIT = 2000;
 
   // ---- page state -----------------------------------------------------------
   let settings = { ...DEFAULTS };
+  let config = DEFAULT_CONFIG;
   /** @type {Session | null} running while Chrome translation is on and DomTrans is enabled */
   let session = null;
   let dead = false;
@@ -94,10 +95,13 @@
   }
 
   // ---- a translation session: one engine, one target language ---------------
+  /** The part of the configuration a session for `mode` depends on, as a comparable string. */
+  const configFingerprint = (mode, cfg) => JSON.stringify([cfg.general, cfg[mode]]);
+
   /**
    * Owns everything that depends on the engine: its scheduling (batcher,
    * viewport gate), the per-page cache and the requests on their way.
-   * Replaced as a whole when the mode changes.
+   * Replaced as a whole when the mode or its configuration changes.
    */
   class Session {
     #cache = new Map(); // `${target}\u0001${core}` → translation
@@ -109,10 +113,12 @@
     #gate;
     #disposed = false;
 
-    constructor(mode, target) {
+    constructor(mode, target, cfg) {
       this.mode = mode;
       this.target = target;
-      this.engine = createEngine(mode, { onReady: () => this.#retryDeferred() });
+      this.fingerprint = configFingerprint(mode, cfg);
+      this.general = cfg.general;
+      this.engine = createEngine(mode, { onReady: () => this.#retryDeferred(), options: cfg[mode] });
 
       const p = this.engine.policy;
       this.policy = p;
@@ -120,7 +126,9 @@
         { delayMs: p.batchDelayMs, maxWaitMs: p.batchMaxWaitMs, pauseWhenHidden: p.pauseWhenHidden },
         (nodes) => this.#translateBatch(nodes)
       );
-      this.#gate = p.onlyVisible ? new ViewportGate({}, (nodes) => nodes.forEach((n) => this.#batcher.add(n))) : null;
+      this.#gate = p.onlyVisible
+        ? new ViewportGate({ margin: `${p.visibleMarginPx}px` }, (nodes) => nodes.forEach((n) => this.#batcher.add(n)))
+        : null;
     }
 
     /** Looks at a text node that appeared or changed, and queues it if it needs translating. */
@@ -176,7 +184,7 @@
       if (rec && value === rec.translated) return ''; // our own translation
       if (!parentAllowed(node.parentElement)) return '';
       const { core } = splitText(value);
-      if (!isTranslatableText(core) || isInTargetScript(core, this.target)) return '';
+      if (!isTranslatableText(core, this.general.maxTextChars) || isInTargetScript(core, this.target)) return '';
       if (this.policy.skipMostlyNumeric && isMostlyNumeric(core)) return '';
       return core;
     }
@@ -188,7 +196,7 @@
     #tooManyAttempts(node) {
       const now = Date.now();
       const recent = (this.#attempts.get(node) || []).filter((t) => now - t < RETRANSLATE_WINDOW_MS);
-      const blocked = recent.length >= RETRANSLATE_LIMIT;
+      const blocked = recent.length >= this.general.retranslateLimit;
       if (!blocked) recent.push(now);
       this.#attempts.set(node, recent);
       return blocked;
@@ -302,7 +310,7 @@
   const rootObserver = new MutationObserver(update);
 
   function start() {
-    session = new Session(settings.mode, resolveTarget());
+    session = new Session(settings.mode, resolveTarget(), config);
     contentObserver.observe(root, { childList: true, subtree: true, characterData: true });
   }
 
@@ -336,10 +344,10 @@
     }
     if (!session) {
       start();
-    } else if (session.mode !== settings.mode) {
+    } else if (session.mode !== settings.mode || session.fingerprint !== configFingerprint(settings.mode, config)) {
       redo(() => {
         session.dispose();
-        session = new Session(settings.mode, resolveTarget());
+        session = new Session(settings.mode, resolveTarget(), config);
       });
     } else {
       const target = resolveTarget();
@@ -366,6 +374,7 @@
       if (key in changes) next[key] = changes[key].newValue;
     }
     settings = sanitizeSettings(next);
+    if (CONFIG_KEY in changes) config = sanitizeConfig(changes[CONFIG_KEY].newValue);
     update();
   });
 
@@ -384,9 +393,10 @@
   });
 
   chrome.storage.sync
-    .get(DEFAULTS)
+    .get({ ...DEFAULTS, [CONFIG_KEY]: null })
     .then((stored) => {
       settings = sanitizeSettings(stored);
+      config = sanitizeConfig(stored[CONFIG_KEY]);
     })
     .catch(() => {})
     .finally(update);

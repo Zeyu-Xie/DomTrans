@@ -134,6 +134,8 @@ const waitForPrefix = (selector, prefix, timeout = 6000) =>
 
 const closeMenu = () => page.evaluate(() => document.getElementById('menu')?.remove());
 const openMenu = () => page.click('#btn-menu');
+/** Online mode only translates what is on screen; text added above can push the menu down. */
+const scrollToMenu = () => page.evaluate(() => document.getElementById('menu')?.scrollIntoView({ block: 'center' }));
 
 /**
  * Scrolls to the top and adds HTML there, so it is on screen. (Online mode
@@ -423,7 +425,76 @@ test('keeps online translations in IndexedDB, so they outlive the service worker
   assert.ok(stored >= 10, `${stored} entries stored`);
 });
 
+test('popup: the gear button opens the settings page', async () => {
+  const popup = await openPopup();
+  const [settings] = await Promise.all([context.waitForEvent('page'), popup.click('#openSettings')]);
+  await settings.waitForLoadState();
+  assert.equal(new URL(settings.url()).pathname, '/options.html');
+  await settings.close();
+  if (!popup.isClosed()) await popup.close();
+  await page.bringToFront();
+});
+
+const storedConfig = () => worker.evaluate(async () => (await chrome.storage.sync.get('config')).config ?? null);
+
+test('settings: Save applies a change to open pages and stores only what differs', async () => {
+  const settings = await context.newPage();
+  await settings.goto(`chrome-extension://${extId}/options.html`);
+  assert.equal(await settings.isDisabled('#save'), true, 'nothing to save yet');
+  assert.equal(await settings.isChecked('#opt-online-skipMostlyNumeric'), true);
+
+  await settings.uncheck('#opt-online-skipMostlyNumeric');
+  assert.equal(await settings.isDisabled('#save'), false);
+  await settings.click('#save');
+  await settings.waitForFunction(() => document.getElementById('save').disabled);
+  assert.deepEqual(await storedConfig(), { online: { skipMostlyNumeric: false } });
+
+  // The open page follows at once: a price is now translated.
+  await page.bringToFront();
+  await addOnScreen('<p id="price-2">99,50 SEK</p>');
+  await waitForPrefix('#price-2', '[zh-CN]');
+  await settings.close();
+});
+
+test('settings: out-of-range values are refused and nothing is saved', async () => {
+  const settings = await context.newPage();
+  await settings.goto(`chrome-extension://${extId}/options.html`);
+  await settings.fill('#opt-online-batchDelayMs', '999999');
+  await settings.fill('#opt-online-batchMaxWaitMs', '100'); // below the wait it may not undercut
+  await settings.click('#save');
+  await settings.waitForSelector('#opt-online-batchDelayMs-error:not([hidden])');
+  assert.match(await settings.textContent('#opt-online-batchDelayMs-error'), /0.*5000/);
+  assert.deepEqual(await storedConfig(), { online: { skipMostlyNumeric: false } }, 'storage unchanged');
+
+  await settings.fill('#opt-online-batchDelayMs', '300');
+  await settings.click('#save');
+  await settings.waitForSelector('#opt-online-batchMaxWaitMs-error:not([hidden])');
+  assert.deepEqual(await storedConfig(), { online: { skipMostlyNumeric: false } }, 'storage still unchanged');
+  await settings.close();
+});
+
+test('settings: Restore defaults removes every saved value at once', async () => {
+  const settings = await context.newPage();
+  await settings.goto(`chrome-extension://${extId}/options.html`);
+  await settings.fill('#opt-general-maxTextChars', '500');
+  await settings.click('#save');
+  await settings.waitForFunction(() => document.getElementById('save').disabled);
+  assert.deepEqual(await storedConfig(), { general: { maxTextChars: 500 }, online: { skipMostlyNumeric: false } });
+
+  await settings.click('#reset');
+  await settings.waitForFunction(() => document.getElementById('opt-general-maxTextChars').value === '2000');
+  assert.equal(await storedConfig(), null);
+  assert.equal(await settings.isChecked('#opt-online-skipMostlyNumeric'), true);
+  assert.equal(await settings.isDisabled('#save'), true);
+  await settings.close();
+
+  await page.bringToFront();
+  await scrollToMenu();
+  await waitForPrefix('#menu li', '[zh-CN]');
+});
+
 test('popup: on-device mode restores online translations and sends nothing to Google', async () => {
+  await scrollToMenu();
   await waitForPrefix('#menu li', '[zh-CN]');
   const before = requests.length;
 

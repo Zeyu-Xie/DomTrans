@@ -1,0 +1,30 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="google" content="notranslate" />
+    <title>DomTrans</title>
+    <link rel="stylesheet" href="shared/base.css" />
+    <link rel="stylesheet" href="options.css" />
+  </head>
+  <body>
+    <form id="form" novalidate>
+      <header class="top">
+        <img src="icons/icon32.png" alt="" width="24" height="24" />
+        <h1 data-i18n="optionsTitle"></h1>
+      </header>
+
+      <!-- Filled from CONFIG_SCHEMA in shared/settings.js -->
+      <div id="sections"></div>
+
+      <footer class="actions">
+        <p id="formStatus" role="status" aria-live="polite"></p>
+        <button type="button" id="reset" class="button secondary" data-i18n="optionsReset"></button>
+        <button type="submit" id="save" class="button primary" data-i18n="optionsSave"></button>
+      </footer>
+    </form>
+
+    <script src="shared/settings.js"></script>
+    <script src="options.js"></script>
+  </body>
+</html>

@@ -24,11 +24,12 @@ test('splitText keeps outer whitespace and collapses inner whitespace', () => {
   assert.deepEqual(plain(splitText('  Hej\n   världen \t')), { lead: '  ', core: 'Hej världen', trail: ' \t' });
 });
 
-test('isTranslatableText needs a letter and a sensible length', () => {
-  assert.equal(isTranslatableText('Hej'), true);
-  assert.equal(isTranslatableText('12:30'), false);
-  assert.equal(isTranslatableText(''), false);
-  assert.equal(isTranslatableText('a'.repeat(2001)), false);
+test('isTranslatableText needs a letter and no more than the maximum length', () => {
+  assert.equal(isTranslatableText('Hej', 2000), true);
+  assert.equal(isTranslatableText('12:30', 2000), false);
+  assert.equal(isTranslatableText('', 2000), false);
+  assert.equal(isTranslatableText('a'.repeat(2001), 2000), false);
+  assert.equal(isTranslatableText('a'.repeat(2001), 5000), true);
 });
 
 test('isInTargetScript recognizes text already written in the target script', () => {

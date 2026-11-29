@@ -125,6 +125,18 @@ test('a failure backs off, drops everything waiting and refuses new texts until 
   assert.equal(backoff.failures, 0, 'a success resets the back-off');
 });
 
+test('a new interval applies from the next request on', async () => {
+  const { clock, sent, queue } = setup();
+  queue.enqueue('a', 'en');
+  await clock.advance(0);
+  queue.setMinInterval(3000);
+  queue.enqueue('b', 'en');
+  await clock.advance(2999);
+  assert.equal(sent.length, 1);
+  await clock.advance(1);
+  assert.deepEqual(sent.map((r) => r.at), [0, 3000]);
+});
+
 test('refuses texts once too many are waiting', async () => {
   const { clock, queue } = setup({ maxWaiting: 2 });
   queue.enqueue('a', 'en');

@@ -1,31 +1,33 @@
 /**
  * DomTrans — online mode, service-worker side. Puts the cache, the shared
- * request queue and the back-off together behind two calls: translate() for
- * the content scripts and status() for the popup.
+ * request queue and the back-off together behind three calls: translate() for
+ * the content scripts, status() for the popup and configure() for the
+ * settings (the "online" section of the configuration).
  */
 import { Backoff } from './backoff.js';
 import { TranslationCache } from './cache.js';
 import { LineMismatchError, MAX_ENCODED_CHARS, encodedSize, translateTexts } from './google-client.js';
 import { RequestQueue } from './request-queue.js';
 
-/** At most one request to Google per second, for the whole browser. */
-const MIN_REQUEST_INTERVAL_MS = 1000;
 const MAX_TEXTS_PER_CALL = 500;
+const DAY_MS = 24 * 60 * 60 * 1000;
 const LANG_CODE = /^[a-z]{2,3}(-[A-Za-z]{2,4})?$/;
 
 /**
+ * @param {object} config  The "online" section of the configuration (shared/settings.js).
  * @param {object} [deps]  Replaceable for tests.
  * @param {chrome.storage.StorageArea | null} [deps.sessionStorage]
  * @param {typeof fetch} [deps.fetchImpl]
  * @param {IDBFactory} [deps.indexedDB]
- * @param {number} [deps.minIntervalMs]
  */
-export function createOnlineService({
-  sessionStorage = globalThis.chrome?.storage?.session ?? null,
-  fetchImpl = (...args) => fetch(...args),
-  indexedDB = globalThis.indexedDB,
-  minIntervalMs = MIN_REQUEST_INTERVAL_MS,
-} = {}) {
+export function createOnlineService(
+  config,
+  {
+    sessionStorage = globalThis.chrome?.storage?.session ?? null,
+    fetchImpl = (...args) => fetch(...args),
+    indexedDB = globalThis.indexedDB,
+  } = {}
+) {
   const backoff = new Backoff({ storage: sessionStorage });
   const cache = new TranslationCache({ indexedDB });
   const queue = new RequestQueue({
@@ -34,8 +36,15 @@ export function createOnlineService({
     backoff,
     sizeOf: encodedSize,
     maxRequestSize: MAX_ENCODED_CHARS,
-    minIntervalMs,
   });
+
+  /** Applies the "online" configuration section. New values take effect from the next request on. */
+  function configure({ minIntervalMs, backoffBaseSec, backoffMaxMin, cacheDays }) {
+    queue.setMinInterval(minIntervalMs);
+    backoff.configure({ baseMs: backoffBaseSec * 1000, maxMs: backoffMaxMin * 60_000 });
+    cache.setTtl(cacheDays * DAY_MS);
+  }
+  configure(config);
 
   /**
    * @param {unknown} texts
@@ -73,5 +82,5 @@ export function createOnlineService({
     return { pausedForMs: backoff.remainingMs(), pending: queue.size };
   }
 
-  return { translate, status };
+  return { translate, status, configure };
 }

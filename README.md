@@ -6,6 +6,7 @@ When you translate a page with Chrome, text that appears **later** — drop-down
 
 - [How it works](#how-it-works)
   - [Two translation engines](#two-translation-engines)
+  - [Settings](#settings)
 - [Repository layout](#repository-layout)
 - [Requirements](#requirements)
 - [Install for development](#install-for-development)
@@ -33,7 +34,7 @@ When you translate a page with Chrome, text that appears **later** — drop-down
 
 Choose the engine in the toolbar pop-up. The page controller (`content.js`) is the same for both. Each engine lives in its own folder under `extension/engines/`, implements the small interface in `extension/content/contract.js`, and shares no code with the other. Each engine also tells the controller how to feed it (how long to batch, whether to wait for text to be visible, and so on).
 
-**Google (online)** is the default. It uses Google Translate's free web endpoint (`translate.googleapis.com/translate_a/single?client=gtx`). Google limits that endpoint per IP address, and once it does, Chrome's own page translation on the same connection can stop working too. So this mode sends as little as possible:
+**Google (online)** is the default. It uses Google Translate's free web endpoint (`translate.googleapis.com/translate_a/single?client=gtx`). Google limits that endpoint per IP address, and once it does, Chrome's own page translation on the same connection can stop working too. So this mode sends as little as possible (the numbers are defaults; see [Settings](#settings)):
 
 - **One request per second, for the whole browser.** Every tab and frame goes through one queue in the service worker. Text that is already queued or on its way is shared, and each request carries as many waiting texts as fit in one URL.
 - **Fewer, larger batches.** The page waits until new text has stopped appearing for 300 ms (at most 1.5 s) before sending it.
@@ -49,6 +50,18 @@ Choose the engine in the toolbar pop-up. The page controller (`content.js`) is t
 - The source language is the page's own `lang`, as it was before Chrome changed it. For text of 24 characters or more, Chrome's Language Detector API checks it when available; it also covers pages that declare no language.
 - Chrome lets a site start using a language model only right after the user clicked or typed on that page, and treats every model as not yet downloaded on a site until that site has used it once. DomTrans therefore starts the model on the first click or key press on the page, and translates anything that appeared before then right afterwards. The pop-up says when a click is needed and shows the download progress the first time a language pair is used.
 - If the device can't translate a language pair, the pop-up says so: pick another language or switch to Google (online).
+
+### Settings
+
+The toolbar pop-up has only the quick controls: on/off, engine, target language, plus one status line. They apply at once.
+
+Everything else is on the settings page (the gear in the pop-up, or "Extension options" in `chrome://extensions/`): the maximum text length and retry limit; for each engine, how long to batch, whether to wait for text to be on screen and how far ahead, pausing in background tabs and skipping mostly-numeric text; for online mode, the request interval, the back-off and how long translations are cached; for on-device mode, the language-detection thresholds.
+
+- **Save** checks every value against its range and applies the changes, including to pages that are already open. Out-of-range values are marked and nothing is saved.
+- **Restore defaults** removes every saved value at once.
+- Only values that differ from the defaults are stored, so better defaults in a later version reach everyone who didn't change them.
+
+All settings, with their defaults, ranges and units, are defined once in `extension/shared/settings.js` (`CONFIG_SCHEMA`); the settings page is generated from it.
 
 **Target language**, in order of priority:
 
@@ -78,13 +91,16 @@ DomTrans/
 │   │       ├── model-slot.js       Getting one Chrome model ready (availability, click, download)
 │   │       └── content-engine.js   Translator + Language Detector
 │   ├── background.js             Service worker: routes messages to the online service
-│   ├── shared/settings.js        Settings and message names used everywhere
+│   ├── shared/
+│   │   ├── settings.js           Settings (CONFIG_SCHEMA: every setting's default and range) and message names
+│   │   └── base.css              Colours and controls shared by the pop-up and the settings page
 │   ├── popup.html/css/js         Toolbar pop-up: status, on/off switch, engine, target language
+│   ├── options.html/css/js       Settings page (generated from CONFIG_SCHEMA), with Save and Restore defaults
 │   ├── _locales/                 UI strings (en, zh_CN)
 │   └── icons/
 ├── test/
 │   ├── test-page.html            Manual test page in Swedish, covering the dynamic cases
-│   ├── e2e.test.mjs              End-to-end tests in a real Chromium (25 cases)
+│   ├── e2e.test.mjs              End-to-end tests in a real Chromium (29 cases)
 │   └── unit/                     Unit tests for each part, no browser needed (node --test)
 ├── store/                  Chrome Web Store assets and copy (listing.md)
 ├── scripts/package.sh      Builds the zip for the store
@@ -140,7 +156,7 @@ Open <http://localhost:8000/test-page.html> and follow the steps in the blue box
 | "Visa skyddad ruta" (`translate="no"`) | Stays in Swedish |
 | The input, text area and editable box at the bottom of the page | Never changed |
 | "Show original" in Chrome's translate bubble | Everything DomTrans translated goes back to Swedish |
-| Click the DomTrans toolbar icon | Shows "Chrome translation is on…" and the number of translated text blocks |
+| Click the DomTrans toolbar icon | Shows "Translating new content → English" and the number of translated text blocks |
 
 If Chrome doesn't offer to translate on its own, right-click the page and choose "Translate to English".
 
@@ -161,7 +177,7 @@ npm run test:e2e                # end-to-end tests only
 npm run test:headed             # end-to-end tests with a visible browser window
 ```
 
-The **unit tests** (`test/unit/`) cover the online request queue (one request per interval, sharing, splitting, back-off), the back-off itself, the Google client, the cache, the batcher, the text filters, and the on-device engine against fake `Translator` and `LanguageDetector` APIs that behave like Chrome's (including the click requirement and download progress).
+The **unit tests** (`test/unit/`) cover the settings (defaults, ranges, repairing damaged values, storing only what differs), the online request queue (one request per interval, sharing, splitting, back-off), the back-off itself, the Google client, the cache, the batcher, the text filters, and the on-device engine against fake `Translator` and `LanguageDetector` APIs that behave like Chrome's (including the click requirement and download progress).
 
 The tests load the extension into Playwright's Chromium, because official Chrome builds no longer load unpacked extensions from the command line. To use another Chromium-based browser, set its path in `CHROME_PATH`. The tests open the test page and check:
 
@@ -171,6 +187,7 @@ The tests load the extension into Playwright's Chromium, because official Chrome
 - that requests are never less than a second apart, that hidden and off-screen text is only sent once it is visible, and that prices and clocks are skipped;
 - that a failed request pauses online translation and the pop-up shows it, and that translations are stored in IndexedDB;
 - switching the target language, falling back to the browser's UI language when Chrome doesn't change `lang`, the pop-up's switch and language setting, and the status message the pop-up reads;
+- the settings page: the gear opens it, Save applies a change to an open page and stores only what differs, out-of-range values are refused, and Restore defaults clears everything;
 - switching to on-device mode, which restores online translations and sends nothing to Google, and switching back, which is served from the cache;
 - that the page throws no errors.
 
@@ -179,7 +196,7 @@ A headless browser can't run Chrome's translation or reach Google, so two things
 - **Chrome's translation:** the test adds `translated-ltr` to `<html>` and changes `lang`, as Chrome does.
 - **Google Translate:** a local mock server returns `[<target>]<original text>`, for example `[zh-CN]Inställningar`.
 
-The test browser has the Translator API but can't download language models, so on-device translation itself is covered by the unit tests. The last line of the output should start with `25/25 passed`. Because of the simulation, also check real behaviour with the manual steps above.
+The test browser has the Translator API but can't download language models, so on-device translation itself is covered by the unit tests. The last line of the output should start with `29/29 passed`. Because of the simulation, also check real behaviour with the manual steps above.
 
 ### Troubleshooting
 
