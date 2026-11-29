@@ -34,7 +34,7 @@ When you translate a page with Chrome, text that appears **later** — drop-down
 
 Choose the engine in the toolbar pop-up. The page controller (`content.js`) is the same for both. Each engine lives in its own folder under `extension/engines/`, implements the small interface in `extension/content/contract.js`, and shares no code with the other. Each engine also tells the controller how to feed it (how long to batch, whether to wait for text to be visible, and so on).
 
-**Google (online)** is the default. It uses Google Translate's free web endpoint (`translate.googleapis.com/translate_a/single?client=gtx`). Google limits that endpoint per IP address, and once it does, Chrome's own page translation on the same connection can stop working too. So this mode sends as little as possible (the numbers are defaults; see [Settings](#settings)):
+**Google (online)** uses Google Translate's free web endpoint (`translate.googleapis.com/translate_a/single?client=gtx`). Google limits that endpoint per IP address, and once it does, Chrome's own page translation on the same connection can stop working too. So this mode sends as little as possible (the numbers are defaults; see [Settings](#settings)):
 
 - **One request per second, for the whole browser.** Every tab and frame goes through one queue in the service worker. Text that is already queued or on its way is shared, and each request carries as many waiting texts as fit in one URL.
 - **Fewer, larger batches.** The page waits until new text has stopped appearing for 300 ms (at most 1.5 s) before sending it.
@@ -45,7 +45,7 @@ Choose the engine in the toolbar pop-up. The page controller (`content.js`) is t
 - **A lasting cache.** Translations are kept in IndexedDB for 30 days, so a menu translated yesterday costs no request today.
 - If Google merges the lines of a batch, the batch is split in half and sent again, still at most one request per second.
 
-**On-device (Chrome)** uses Chrome's built-in [Translator API](https://developer.chrome.com/docs/ai/translator-api) (Chrome 138 or later, desktop only). Nothing is sent over the network and there is no limit.
+**On-device (Chrome)** is the default. It uses Chrome's built-in [Translator API](https://developer.chrome.com/docs/ai/translator-api) (Chrome 138 or later, desktop only). Nothing is sent over the network and there is no limit.
 
 - The source language is the page's own `lang`, as it was before Chrome changed it. For text of 24 characters or more, Chrome's Language Detector API checks it when available; it also covers pages that declare no language.
 - Chrome lets a site start using a language model only right after the user clicked or typed on that page, and treats every model as not yet downloaded on a site until that site has used it once. DomTrans therefore starts the model on the first click or key press on the page, and translates anything that appeared before then right afterwards. The pop-up says when a click is needed and shows the download progress the first time a language pair is used.

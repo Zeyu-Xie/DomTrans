@@ -179,6 +179,20 @@ const test = (name, fn) => tests.push({ name, fn });
 // ---------------------------------------------------------------------------
 // Tests (run in order; later ones build on earlier state)
 // ---------------------------------------------------------------------------
+test('on-device is the default engine and comes first in the popup', async () => {
+  const popup = await openPopup();
+  assert.deepEqual(await popup.$$eval('input[name="mode"]', (inputs) => inputs.map((i) => i.value)), ['local', 'online']);
+  assert.equal(await popup.isChecked('input[name="mode"][value="local"]'), true);
+  assert.equal((await pageStatus()).mode, 'local');
+
+  // Most tests below are about online mode, which talks to the mock Google.
+  await popup.check('input[name="mode"][value="online"]');
+  await popup.close();
+  await page.bringToFront();
+  for (let i = 0; i < 40 && (await pageStatus()).mode !== 'online'; i++) await sleep(50);
+  assert.equal((await pageStatus()).mode, 'online');
+});
+
 test('does nothing while Chrome translation is off', async () => {
   await openMenu();
   await sleep(400);
@@ -365,7 +379,7 @@ test('popup: switching off stops translation; a fixed target language is used', 
   assert.ok((await popup.textContent('[data-i18n="popupEnable"]')).length > 0);
   assert.ok((await popup.$$eval('#targetLang option', (o) => o.length)) > 20);
   assert.equal(await popup.isChecked('#enabled'), true);
-  assert.equal(await popup.isChecked('input[name="mode"][value="online"]'), true, 'online is the default mode');
+  assert.equal(await popup.isChecked('input[name="mode"][value="online"]'), true, 'shows the engine chosen earlier');
 
   await popup.setChecked('#enabled', false);
   await sleep(200);

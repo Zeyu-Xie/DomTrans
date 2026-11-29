@@ -31,7 +31,7 @@
   const DEFAULTS = Object.freeze({
     enabled: true,
     targetLang: 'auto',
-    mode: MODES.ONLINE,
+    mode: MODES.LOCAL,
   });
 
   const MESSAGES = Object.freeze({
@@ -71,17 +71,17 @@
       maxTextChars: number(2000, 100, 10_000, 'chars'),
       retranslateLimit: number(3, 1, 20, 'times'),
     }),
+    local: Object.freeze({
+      ...scheduling({ batchDelayMs: 50, batchMaxWaitMs: 300, onlyVisible: false, skipMostlyNumeric: false }),
+      detectMinChars: number(24, 5, 1000, 'chars'),
+      detectConfidencePct: number(70, 10, 100, 'percent'),
+    }),
     online: Object.freeze({
       minIntervalMs: number(1000, 200, 60_000, 'ms'),
       ...scheduling({ batchDelayMs: 300, batchMaxWaitMs: 1500, onlyVisible: true, skipMostlyNumeric: true }),
       backoffBaseSec: number(30, 5, 600, 's'),
       backoffMaxMin: number(15, 1, 120, 'min'),
       cacheDays: number(30, 1, 365, 'days'),
-    }),
-    local: Object.freeze({
-      ...scheduling({ batchDelayMs: 50, batchMaxWaitMs: 300, onlyVisible: false, skipMostlyNumeric: false }),
-      detectMinChars: number(24, 5, 1000, 'chars'),
-      detectConfidencePct: number(70, 10, 100, 'percent'),
     }),
   });
 
