@@ -248,7 +248,7 @@ If the item is rejected, the email gives the reason. Fix it and resubmit. Common
 
 ### Updating
 
-1. Increase `version` in `extension/manifest.json`, for example to `1.1.1`.
+1. Increase `version` in `extension/manifest.json`, for example to `1.1.2`.
 2. Run `npm run package`.
 3. Upload the new zip on the item's **Package** tab and submit it for review.
 
