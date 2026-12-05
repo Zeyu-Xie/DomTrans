@@ -5,6 +5,9 @@ dist/
 *.pem
 *.crx
 
+# Claude
+Claude outputs/
+
 # Node
 node_modules/
 
