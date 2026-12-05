@@ -1,6 +1,6 @@
 {
   "name": "domtrans",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "private": true,
   "description": "Chrome extension: keeps Chrome's built-in translation working on content that appears later, online (Google) or on-device.",
   "type": "module",
